@@ -1,6 +1,8 @@
 package com.manojlovski.carmarket.dto.request;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -9,14 +11,17 @@ import lombok.Setter;
 public class AccountRequest {
 
     @NotBlank
+    @Size(max = 40)
     private String username;
 
     @NotBlank
+    @Email
+    @Size(max = 40)
     private String email;
 
+    // BCrypt rejects passwords longer than 72 bytes
     @NotBlank
+    @Size(max = 72)
     private String password;
-
-    private String customerId;
 
 }

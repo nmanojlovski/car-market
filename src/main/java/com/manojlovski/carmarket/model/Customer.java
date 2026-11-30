@@ -5,6 +5,7 @@ import com.manojlovski.carmarket.model.enums.SellerType;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.ToString;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.util.List;
@@ -27,6 +28,9 @@ public class Customer extends BaseModel {
     @Enumerated(value = EnumType.STRING)
     private SellerType sellerType;
 
-    @OneToMany(mappedBy = "customer", fetch = FetchType.EAGER)
+    // Left out of toString/equals/hashCode: each Car points back here, so including it recurses forever
+    @OneToMany(mappedBy = "customer", fetch = FetchType.EAGER, cascade = CascadeType.REMOVE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private List<Car> cars;
 }

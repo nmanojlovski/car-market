@@ -1,0 +1,46 @@
+// Talking to the Spring Boot API. It uses HTTP Basic auth: every request carries the username and password.
+
+export class ApiError extends Error {
+    constructor(status, body) {
+        super(body?.message || `HTTP ${status}`);
+        this.status = status;
+        this.body = body;
+    }
+}
+
+function basicAuth({username, password}) {
+    const bytes = new TextEncoder().encode(`${username}:${password}`);
+    return 'Basic ' + btoa(String.fromCharCode(...bytes));
+}
+
+// One request to the backend. credentials is {username, password}, or null to send no login at all.
+export async function request(method, path, body, credentials) {
+    // X-Requested-With makes Spring Security answer a failed login with a plain 401
+    // instead of a WWW-Authenticate challenge, which would pop up the browser's own login box
+    const headers = {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'};
+    if (credentials) {
+        headers.Authorization = basicAuth(credentials);
+    }
+    if (body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+    }
+
+    const response = await fetch(path, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    let data = null;
+    if (text) {
+        try {
+            data = JSON.parse(text);
+        } catch {
+            data = {message: text};
+        }
+    }
+    if (!response.ok) {
+        throw new ApiError(response.status, data);
+    }
+    return data;
+}

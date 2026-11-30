@@ -443,3 +443,10 @@ $RECYCLE.BIN/
 
 # Custom
 .idea
+
+# Local embedded database used by LocalCarMarketApplication
+.local-db/
+
+# React page: installed packages, and the build that Maven writes into the static folder
+frontend/node_modules/
+src/main/resources/static/

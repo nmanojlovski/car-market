@@ -8,8 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/accounts")
@@ -17,9 +15,9 @@ public class AccountController {
 
     private final AccountService accountService;
 
-    @GetMapping
-    public List<AccountResponse> listAccounts() {
-        return accountService.listAccounts();
+    @GetMapping("/me")
+    public AccountResponse getCurrentAccount() {
+        return accountService.getCurrentAccount();
     }
 
     @GetMapping("/{id}")

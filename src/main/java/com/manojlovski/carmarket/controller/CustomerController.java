@@ -1,8 +1,6 @@
 package com.manojlovski.carmarket.controller;
 
-import com.manojlovski.carmarket.dto.request.AccountRequest;
 import com.manojlovski.carmarket.dto.request.CustomerRequest;
-import com.manojlovski.carmarket.dto.response.AccountResponse;
 import com.manojlovski.carmarket.dto.response.CustomerResponse;
 import com.manojlovski.carmarket.service.CustomerService;
 import jakarta.validation.Valid;

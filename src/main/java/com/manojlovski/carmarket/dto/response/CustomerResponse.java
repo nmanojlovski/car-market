@@ -1,8 +1,6 @@
 package com.manojlovski.carmarket.dto.response;
 
-import com.manojlovski.carmarket.model.Car;
 import com.manojlovski.carmarket.model.enums.SellerType;
-import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 

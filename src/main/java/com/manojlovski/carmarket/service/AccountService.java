@@ -2,13 +2,10 @@ package com.manojlovski.carmarket.service;
 
 import com.manojlovski.carmarket.dto.request.AccountRequest;
 import com.manojlovski.carmarket.dto.response.AccountResponse;
-import com.manojlovski.carmarket.model.Account;
-
-import java.util.List;
 
 public interface AccountService {
 
-    List<AccountResponse> listAccounts();
+    AccountResponse getCurrentAccount();
 
     AccountResponse findById(String id);
 

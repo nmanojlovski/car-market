@@ -1,8 +1,10 @@
 package com.manojlovski.carmarket.dto.response;
 
+import com.manojlovski.carmarket.model.enums.Currency;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 @Setter
@@ -19,7 +21,9 @@ public class CarResponse {
 
     private String color;
 
-    private double price;
+    private BigDecimal price;
+
+    private Currency currency;
 
     private String customerId;
 

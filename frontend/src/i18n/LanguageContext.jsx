@@ -1,0 +1,152 @@
+import {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
+import {ApiError} from '../api.js';
+import {COLOR_NAMES, MK_API_MESSAGES, MK_VALIDATION_MESSAGES, TRANSLATIONS} from './translations.js';
+
+const LANGUAGE_KEY = 'car-market-language';
+const LanguageContext = createContext(null);
+
+// The saved choice, or Macedonian when the browser is set to it, otherwise English
+function initialLanguage() {
+    try {
+        const saved = localStorage.getItem(LANGUAGE_KEY);
+        if (saved && TRANSLATIONS[saved]) {
+            return saved;
+        }
+    } catch {
+        // Storage can be unavailable; fall through to the browser language
+    }
+    return (navigator.language || '').toLowerCase().startsWith('mk') ? 'mk' : 'en';
+}
+
+// "€16,800" in English, "16.800 €" or "1.030.000 ден." in Macedonian. Cents only show when there are any.
+// Macedonian is formatted by hand because not every browser ships Macedonian number formats
+// (some fall back to English without saying so).
+function formatPrice(language, price, currency = 'EUR') {
+    const amount = Number(price);
+    const digits = Number.isInteger(amount) ? 0 : 2;
+    if (language === 'mk') {
+        const [whole, cents] = amount.toFixed(digits).split('.');
+        const number = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (cents ? `,${cents}` : '');
+        return `${number} ${currency === 'MKD' ? 'ден.' : '€'}`;
+    }
+    return new Intl.NumberFormat('en-GB', {
+        style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits,
+    }).format(amount);
+}
+
+// "30.11.2026" in Macedonian, "30/11/2026" in English
+function formatDate(language, value) {
+    const date = new Date(value);
+    if (language === 'mk') {
+        const pad = number => String(number).padStart(2, '0');
+        return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
+    }
+    return date.toLocaleDateString('en-GB');
+}
+
+// The API answers in English; in Macedonian, known messages are swapped for their translation
+function translateWith(language, patterns, message) {
+    if (language !== 'mk' || !message) {
+        return message;
+    }
+    const match = patterns.find(([pattern]) => pattern.test(message));
+    return match ? message.replace(match[0], match[1]) : message;
+}
+
+export function LanguageProvider({children}) {
+    const [language, setLanguageState] = useState(initialLanguage);
+
+    useEffect(() => {
+        document.documentElement.lang = language;
+    }, [language]);
+
+    const setLanguage = useCallback(code => {
+        setLanguageState(code);
+        try {
+            localStorage.setItem(LANGUAGE_KEY, code);
+        } catch {
+            // Not saved; the choice lasts until the page reloads
+        }
+    }, []);
+
+    const value = useMemo(() => {
+        // The text for key in the current language (English if it has no translation), with {placeholders} filled in
+        const t = (key, values = {}) => {
+            const text = TRANSLATIONS[language][key] ?? TRANSLATIONS.en[key] ?? key;
+            if (typeof text === 'function') {
+                return text(values);
+            }
+            return text.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? '');
+        };
+
+        // A readable message for anything thrown while talking to the API
+        const describeError = error => {
+            if (error instanceof TypeError) {
+                return t('error.network');
+            }
+            if (!(error instanceof ApiError)) {
+                return error.message;
+            }
+            const {status, body} = error;
+            if (body && Array.isArray(body.errors) && body.errors.length) {
+                return body.errors.map(fieldError => {
+                    const key = `field.${fieldError.field}`;
+                    const label = fieldError.field && key in TRANSLATIONS.en ? t(key) : fieldError.field;
+                    const message = translateWith(language, MK_VALIDATION_MESSAGES, fieldError.defaultMessage);
+                    return (label ? `${label}: ` : '') + message;
+                }).join('\n');
+            }
+            if (status === 401) {
+                return t('error.wrongLogin');
+            }
+            if (status === 400) {
+                return t('error.invalidInput');
+            }
+            if (body && body.message) {
+                return translateWith(language, MK_API_MESSAGES, body.message);
+            }
+            return t('error.generic', {status});
+        };
+
+        // Our text for the browser's "please fill in this field" bubbles, which otherwise follow the browser's language
+        const validationMessage = control => {
+            const validity = control.validity;
+            if (validity.valueMissing) {
+                return t(control.tagName === 'SELECT' ? 'validation.choose' : 'validation.required');
+            }
+            if (validity.typeMismatch) {
+                return t('validation.email');
+            }
+            if (validity.badInput) {
+                return t('validation.number');
+            }
+            if (validity.rangeUnderflow) {
+                return t('validation.min', {min: control.min});
+            }
+            if (validity.rangeOverflow) {
+                return t('validation.max', {max: control.max});
+            }
+            if (validity.stepMismatch) {
+                return t('validation.step');
+            }
+            return '';
+        };
+
+        return {
+            language,
+            setLanguage,
+            t,
+            describeError,
+            validationMessage,
+            colorName: color => COLOR_NAMES[language]?.[color] ?? color,
+            formatPrice: (price, currency) => formatPrice(language, price, currency),
+            formatDate: date => formatDate(language, date),
+        };
+    }, [language, setLanguage]);
+
+    return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+}
+
+export function useLanguage() {
+    return useContext(LanguageContext);
+}

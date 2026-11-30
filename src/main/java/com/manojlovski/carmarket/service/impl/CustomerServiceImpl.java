@@ -1,6 +1,7 @@
 package com.manojlovski.carmarket.service.impl;
 
 import com.manojlovski.carmarket.config.exception.ConflictException;
+import com.manojlovski.carmarket.config.exception.ForbiddenException;
 import com.manojlovski.carmarket.config.exception.NotFoundException;
 import com.manojlovski.carmarket.config.security.context.SecurityContext;
 import com.manojlovski.carmarket.dto.request.CustomerRequest;
@@ -11,14 +12,11 @@ import com.manojlovski.carmarket.model.base.BaseModel;
 import com.manojlovski.carmarket.repository.AccountRepository;
 import com.manojlovski.carmarket.repository.CustomerRepository;
 import com.manojlovski.carmarket.service.CustomerService;
-import lombok.AllArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -31,15 +29,10 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional
     public CustomerResponse createCustomer(CustomerRequest customerRequest) {
-
-        String accountId = securityContext.getPrincipal().getAccountId();
-        Account account = accountRepository.findById(accountId).orElseThrow(
-                () -> new NotFoundException("Account with the id: " + accountId + " not found")
-        );
+        Account account = findCurrentAccount();
         if (account.getCustomer() != null) {
-            throw new ConflictException("Account with the id: " + accountId + " already has a customer associated with it.");
+            throw new ConflictException("Account with the id: " + account.getId() + " already has a customer associated with it.");
         }
-
 
         Customer customer = new Customer();
         customer.setName(customerRequest.getName());
@@ -48,7 +41,6 @@ public class CustomerServiceImpl implements CustomerService {
         customer.setSellerType(customerRequest.getSellerType());
         customerRepository.save(customer);
 
-
         account.setCustomer(customer);
         accountRepository.save(account);
 
@@ -56,12 +48,13 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
+    @Transactional
     public CustomerResponse updateCustomer(String id, CustomerRequest customerRequest) {
-        Customer customer = customerRepository.findById(id).orElseThrow(()->
-                new NotFoundException("Customer with the id: " + id + " not found")
-        );
+        Customer customer = findCustomer(id);
+        requireOwnCustomer(customer);
+
         customer.setName(customerRequest.getName());
-        customer.setAddress( customerRequest.getAddress());
+        customer.setAddress(customerRequest.getAddress());
         customer.setPhone(customerRequest.getPhone());
         customer.setSellerType(customerRequest.getSellerType());
         customerRepository.save(customer);
@@ -71,21 +64,43 @@ public class CustomerServiceImpl implements CustomerService {
 
     @Override
     public CustomerResponse findById(String id) {
-        Customer customer = customerRepository.findById(id).orElseThrow(()->
-                new NotFoundException("Customer with the id: " + id + " not found")
-        );
-        return mapToCustomerResponse(customer);
-
+        return mapToCustomerResponse(findCustomer(id));
     }
 
     @Override
+    @Transactional
     public void deleteCustomer(String id) {
-        customerRepository.deleteById(id);
+        Customer customer = findCustomer(id);
+        requireOwnCustomer(customer);
+
+        // Unlink the account so it keeps working without a profile. The customer's cars are
+        // deleted with it (cascade on Customer.cars).
+        findCurrentAccount().setCustomer(null);
+        customerRepository.delete(customer);
     }
 
     @Override
     public List<CustomerResponse> listCustomers() {
         return customerRepository.findAll().stream().map(this::mapToCustomerResponse).toList();
+    }
+
+    private Customer findCustomer(String id) {
+        return customerRepository.findById(id).orElseThrow(
+                () -> new NotFoundException("Customer with the id: " + id + " not found")
+        );
+    }
+
+    private Account findCurrentAccount() {
+        String accountId = securityContext.getPrincipal().getAccountId();
+        return accountRepository.findById(accountId).orElseThrow(
+                () -> new NotFoundException("Account with the id: " + accountId + " not found")
+        );
+    }
+
+    private void requireOwnCustomer(Customer customer) {
+        if (!customer.getId().equals(securityContext.getPrincipal().getCustomerId())) {
+            throw new ForbiddenException("You can only change your own customer profile");
+        }
     }
 
     private CustomerResponse mapToCustomerResponse(Customer customer) {

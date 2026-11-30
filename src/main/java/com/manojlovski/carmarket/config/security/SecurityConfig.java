@@ -1,5 +1,6 @@
 package com.manojlovski.carmarket.config.security;
 
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -8,11 +9,11 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 @Configuration
 @EnableWebSecurity
@@ -26,12 +27,17 @@ public class SecurityConfig {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.POST, SecurityPatterns.ACCOUNT).permitAll())
-                .authorizeHttpRequests(auth -> auth.requestMatchers(SecurityPatterns.ALL).authenticated())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        // Error responses are rendered on a second dispatch to /error. Without this, a failed
+                        // sign-up (400, 409) reached /error anonymously and came back as 401 instead.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.GET, SecurityPatterns.WEB_APP).permitAll()
+                        .requestMatchers(HttpMethod.POST, SecurityPatterns.ACCOUNT).permitAll()
+                        .requestMatchers(SecurityPatterns.ALL).authenticated())
                 .httpBasic(Customizer.withDefaults())
                 .userDetailsService(userDetailsService)
                 .build();
-
     }
 
     @Bean
