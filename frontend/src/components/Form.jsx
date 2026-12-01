@@ -57,7 +57,7 @@ export function Form({className, onSubmit, onChange, children}) {
     );
 }
 
-export function SubmitButton({children}) {
+export function SubmitButton({disabled = false, children}) {
     const {busy} = useContext(FormContext);
-    return <button type="submit" className="button" disabled={busy}>{children}</button>;
+    return <button type="submit" className="button" disabled={busy || disabled}>{children}</button>;
 }

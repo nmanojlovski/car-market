@@ -26,7 +26,7 @@ export default function DangerZone({title, text, buttonLabel, confirmText, onCon
 
     return (
         <section className="danger-zone">
-            <h2>{title}</h2>
+            <h3>{title}</h3>
             <p>{text}</p>
             {error && <div className="form-error" role="alert">{describeError(error)}</div>}
             <button type="button" className="button danger" onClick={handleClick} disabled={busy}>{buttonLabel}</button>

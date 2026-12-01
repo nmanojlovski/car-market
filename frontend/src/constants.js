@@ -1,5 +1,12 @@
 export const SELLER_TYPES = ['INDIVIDUAL', 'COMPANY'];
 
+export const FUEL_TYPES = ['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC', 'LPG'];
+
+export const TRANSMISSIONS = ['MANUAL', 'AUTOMATIC'];
+
+// How the car list can be sorted; the first is the default
+export const SORT_ORDERS = ['newest', 'price-asc', 'price-desc', 'year-desc', 'mileage-asc'];
+
 export const BRANDS = [
     'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 'BMW', 'Chevrolet', 'Citroën', 'Cupra', 'Dacia', 'Ferrari',
     'Fiat', 'Ford', 'Honda', 'Hyundai', 'Jaguar', 'Jeep', 'Kia', 'Lamborghini', 'Land Rover', 'Lexus', 'Maserati',

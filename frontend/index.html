@@ -6,6 +6,16 @@
     <meta name="theme-color" content="#08080a">
     <title>Car Market</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <script>
+        // Apply a saved light theme before anything is drawn, so the page doesn't flash dark first
+        try {
+            if (localStorage.getItem('car-market-theme') === 'light') {
+                document.documentElement.dataset.theme = 'light';
+            }
+        } catch (e) {
+            // No storage: stay dark
+        }
+    </script>
 </head>
 <body>
 <div id="root"></div>

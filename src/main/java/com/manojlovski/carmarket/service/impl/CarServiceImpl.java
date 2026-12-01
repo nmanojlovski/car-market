@@ -5,34 +5,50 @@ import com.manojlovski.carmarket.config.exception.ForbiddenException;
 import com.manojlovski.carmarket.config.exception.NotFoundException;
 import com.manojlovski.carmarket.config.security.context.SecurityContext;
 import com.manojlovski.carmarket.dto.request.CarRequest;
+import com.manojlovski.carmarket.dto.request.CarSearchRequest;
 import com.manojlovski.carmarket.dto.response.CarResponse;
 import com.manojlovski.carmarket.model.Car;
 import com.manojlovski.carmarket.model.Customer;
+import com.manojlovski.carmarket.repository.CarPhotoRepository;
 import com.manojlovski.carmarket.repository.CarRepository;
+import com.manojlovski.carmarket.repository.CarSearchRepository;
 import com.manojlovski.carmarket.repository.CustomerRepository;
+import com.manojlovski.carmarket.service.CarPhotoService;
 import com.manojlovski.carmarket.service.CarService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 public class CarServiceImpl implements CarService {
 
     private final CarRepository carRepository;
+    private final CarSearchRepository carSearchRepository;
+    private final CarPhotoRepository carPhotoRepository;
+    private final CarPhotoService carPhotoService;
     private final SecurityContext securityContext;
     private final CustomerRepository customerRepository;
 
     @Override
-    public List<CarResponse> listCars() {
-        return carRepository.findAll().stream().map(this::mapToCarResponse).toList();
+    @Transactional(readOnly = true)
+    public List<CarResponse> search(CarSearchRequest search) {
+        return mapToCarResponses(carSearchRepository.search(search));
     }
 
     @Transactional
     @Override
-    public CarResponse createCar(CarRequest carRequest) {
+    public CarResponse createCar(CarRequest carRequest, List<MultipartFile> photos) {
         String customerId = securityContext.getPrincipal().getCustomerId();
         if (customerId == null) {
             throw new ConflictException("Create a customer profile before listing a car");
@@ -40,17 +56,23 @@ public class CarServiceImpl implements CarService {
         Customer customer = customerRepository.findById(customerId).orElseThrow(
                 () -> new NotFoundException("Customer with the id: " + customerId + " not found")
         );
+        if (photos == null || photos.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, CarPhotoServiceImpl.NEEDS_A_PHOTO);
+        }
 
         Car car = new Car();
         applyRequest(car, carRequest);
         car.setCustomer(customer);
 
         carRepository.save(car);
+        // In the same transaction, so a rejected photo means the car isn't listed either
+        carPhotoService.changePhotos(car, List.of(), photos);
 
         return mapToCarResponse(car);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public CarResponse findById(String id) {
         return mapToCarResponse(findCar(id));
     }
@@ -58,11 +80,23 @@ public class CarServiceImpl implements CarService {
     @Transactional
     @Override
     public CarResponse updateCar(String id, CarRequest carRequest) {
+        return updateCar(id, carRequest, List.of(), List.of());
+    }
+
+    @Transactional
+    @Override
+    public CarResponse updateCar(String id, CarRequest carRequest, List<String> removePhotoIds,
+                                 List<MultipartFile> newPhotos) {
         Car car = findCar(id);
         requireOwnCar(car);
 
         applyRequest(car, carRequest);
         carRepository.save(car);
+        boolean photosChange = (removePhotoIds != null && !removePhotoIds.isEmpty())
+                || (newPhotos != null && !newPhotos.isEmpty());
+        if (photosChange) {
+            carPhotoService.changePhotos(car, removePhotoIds, newPhotos);
+        }
 
         return mapToCarResponse(car);
     }
@@ -88,6 +122,13 @@ public class CarServiceImpl implements CarService {
         car.setColor(carRequest.getColor());
         car.setPrice(carRequest.getPrice());
         car.setCurrency(carRequest.getCurrency());
+        car.setMileage(carRequest.getMileage());
+        car.setFuelType(carRequest.getFuelType());
+        car.setTransmission(carRequest.getTransmission());
+        car.setEngineSize(carRequest.getEngineSize());
+        car.setPower(carRequest.getPower());
+        car.setDescription(StringUtils.hasText(carRequest.getDescription()) ? carRequest.getDescription().trim() : null);
+        car.setMunicipality(carRequest.getMunicipality());
     }
 
     private void requireOwnCar(Car car) {
@@ -97,6 +138,29 @@ public class CarServiceImpl implements CarService {
     }
 
     private CarResponse mapToCarResponse(Car car) {
+        return mapToCarResponses(List.of(car)).getFirst();
+    }
+
+    // Looks up the photo ids of all the cars with one query, rather than one query per car
+    private List<CarResponse> mapToCarResponses(List<Car> cars) {
+        Map<String, List<String>> photoIds = photoIdsByCar(cars.stream().map(Car::getId).toList());
+        return cars.stream()
+                .map(car -> mapToCarResponse(car, photoIds.getOrDefault(car.getId(), List.of())))
+                .toList();
+    }
+
+    private Map<String, List<String>> photoIdsByCar(Collection<String> carIds) {
+        if (carIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, List<String>> photoIds = new HashMap<>();
+        for (CarPhotoRepository.PhotoRef photo : carPhotoRepository.findRefsByCarIds(carIds)) {
+            photoIds.computeIfAbsent(photo.getCarId(), carId -> new ArrayList<>()).add(photo.getId());
+        }
+        return photoIds;
+    }
+
+    private CarResponse mapToCarResponse(Car car, List<String> photoIds) {
         CarResponse carResponse = new CarResponse();
         carResponse.setId(car.getId());
         carResponse.setBrand(car.getBrand());
@@ -105,6 +169,14 @@ public class CarServiceImpl implements CarService {
         carResponse.setColor(car.getColor());
         carResponse.setPrice(car.getPrice());
         carResponse.setCurrency(car.getCurrency());
+        carResponse.setMileage(car.getMileage());
+        carResponse.setFuelType(car.getFuelType());
+        carResponse.setTransmission(car.getTransmission());
+        carResponse.setEngineSize(car.getEngineSize());
+        carResponse.setPower(car.getPower());
+        carResponse.setDescription(car.getDescription());
+        carResponse.setMunicipality(car.getMunicipality());
+        carResponse.setPhotoIds(photoIds);
         carResponse.setCustomerId(car.getCustomer().getId());
         carResponse.setCreatedAt(car.getCreatedAt());
         carResponse.setUpdatedAt(car.getUpdatedAt());

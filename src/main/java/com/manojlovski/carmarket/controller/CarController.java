@@ -1,12 +1,15 @@
 package com.manojlovski.carmarket.controller;
 
 import com.manojlovski.carmarket.dto.request.CarRequest;
+import com.manojlovski.carmarket.dto.request.CarSearchRequest;
 import com.manojlovski.carmarket.dto.response.CarResponse;
 import com.manojlovski.carmarket.service.CarService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -18,9 +21,10 @@ public class CarController {
 
     private final CarService carService;
 
+    // All cars, or only those matching the filters given as query parameters (see CarSearchRequest)
     @GetMapping
-    public List<CarResponse> listCars() {
-        return carService.listCars();
+    public List<CarResponse> searchCars(CarSearchRequest search) {
+        return carService.search(search);
     }
 
     @GetMapping("/{id}")
@@ -33,14 +37,27 @@ public class CarController {
         carService.deleteById(id);
     }
 
-    @PostMapping
+    // Listing a car takes multipart form data: the car's details as JSON in a part named "car", and its photos
+    // (at least one) in parts named "files". The car and its photos are saved together or not at all.
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public CarResponse createCar(@RequestBody @Valid CarRequest carRequest) {
-        return carService.createCar(carRequest);
+    public CarResponse createCar(@RequestPart("car") @Valid CarRequest carRequest,
+                                 @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+        return carService.createCar(carRequest, files);
     }
 
-    @PutMapping("/{id}")
+    // Changes only the car's details, sent as JSON; its photos stay as they are
+    @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public CarResponse updateCar(@PathVariable String id, @RequestBody @Valid CarRequest carRequest) {
         return carService.updateCar(id, carRequest);
+    }
+
+    // Changes the details and the photos together, as multipart form data: "car" as when listing,
+    // "removePhotoIds" for each photo to remove, and "files" for new photos. The car keeps at least one photo.
+    @PutMapping(path = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public CarResponse updateCarAndPhotos(@PathVariable String id, @RequestPart("car") @Valid CarRequest carRequest,
+                                          @RequestParam(value = "removePhotoIds", required = false) List<String> removePhotoIds,
+                                          @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+        return carService.updateCar(id, carRequest, removePhotoIds, files);
     }
 }

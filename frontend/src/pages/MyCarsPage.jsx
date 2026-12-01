@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Link, useSearchParams} from 'react-router-dom';
 import CarCard from '../components/CarCard.jsx';
 import CarForm from '../components/CarForm.jsx';
 import {LoadError, Loading, PageHeader} from '../components/PageParts.jsx';
@@ -24,9 +24,26 @@ export default function MyCarsPage() {
         if (!account.customerId) {
             return {hasProfile: false, cars: []};
         }
-        const cars = await api('GET', '/api/cars');
-        return {hasProfile: true, cars: cars.filter(car => car.customerId === account.customerId)};
+        const cars = await api('GET', `/api/cars?sellerId=${encodeURIComponent(account.customerId)}`);
+        return {hasProfile: true, cars};
     });
+
+    // "Edit listing" on a car's page links here with ?edit=<car id>, and "List a car" on the home page with
+    // ?new=1: open that form
+    const [searchParams, setSearchParams] = useSearchParams();
+    const editId = searchParams.get('edit');
+    const listNew = searchParams.has('new');
+    useEffect(() => {
+        if ((editId || listNew) && data) {
+            const car = editId && data.cars.find(candidate => candidate.id === editId);
+            if (car) {
+                setEditing(car);
+            } else if (listNew) {
+                setEditing(null);
+            }
+            setSearchParams({}, {replace: true});
+        }
+    }, [editId, listNew, data, setSearchParams]);
 
     // Scroll an opened form just below the sticky top bar instead of underneath it
     useEffect(() => {
@@ -50,20 +67,25 @@ export default function MyCarsPage() {
                 <PageHeader title={t('myCars.title')}/>
                 <div className="empty">
                     <p>{t('myCars.needProfile')}</p>
-                    <Link className="button" to="/profile">{t('myCars.createProfile')}</Link>
+                    <Link className="button" to="/settings">{t('myCars.createProfile')}</Link>
                 </div>
             </>
         );
     }
 
-    async function saveCar(values) {
+    // Saves the car's details and photo changes in one request, so either all of it is saved or none of it
+    // (an error then shows above the form, which stays open)
+    async function saveCar(values, photos) {
+        const form = new FormData();
+        form.append('car', new Blob([JSON.stringify(values)], {type: 'application/json'}));
+        photos.removedPhotoIds.forEach(photoId => form.append('removePhotoIds', photoId));
+        photos.newPhotos.forEach((blob, index) => form.append('files', blob, `photo-${index + 1}.jpg`));
         if (editing) {
-            await api('PUT', `/api/cars/${editing.id}`, values);
-            toast(t('myCars.updated'));
+            await api('PUT', `/api/cars/${editing.id}`, form);
         } else {
-            await api('POST', '/api/cars', values);
-            toast(t('myCars.listed'));
+            await api('POST', '/api/cars', form);
         }
+        toast(editing ? t('myCars.updated') : t('myCars.listed'));
         setEditing(undefined);
         reload();
     }

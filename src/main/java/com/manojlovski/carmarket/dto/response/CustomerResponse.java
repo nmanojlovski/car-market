@@ -1,5 +1,6 @@
 package com.manojlovski.carmarket.dto.response;
 
+import com.manojlovski.carmarket.model.enums.City;
 import com.manojlovski.carmarket.model.enums.SellerType;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,7 +16,7 @@ public class CustomerResponse {
 
     private String name;
 
-    private String address;
+    private City city;
 
     private String phone;
 

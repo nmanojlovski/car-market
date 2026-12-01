@@ -1,51 +1,199 @@
-import {Link} from 'react-router-dom';
+import {useState} from 'react';
+import {Link, useSearchParams} from 'react-router-dom';
 import CarCard from '../components/CarCard.jsx';
 import {LoadError, Loading, PageHeader} from '../components/PageParts.jsx';
-import {useLoad, useTitle} from '../hooks.js';
+import {BRANDS, FUEL_TYPES, SELLER_TYPES, SORT_ORDERS, TRANSMISSIONS, YEARS} from '../constants.js';
+import {useDebouncedParam, useLoad, useTitle, withParam} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
+import {apiSearchParams, SKOPJE_CITY_FILTER} from '../municipalities.js';
 import {useSession} from '../session/SessionContext.jsx';
 
-// Every car for sale, newest first, with who is selling it
+// The filters behind "More filters". Price counts as one, whether it has a lower limit, an upper one or both.
+const DETAILED_FILTERS = ['brand', 'price', 'minYear', 'maxYear', 'maxMileage', 'fuelType', 'transmission', 'sellerType'];
+
+// A dropdown filter. Its value lives in the page address, so a search can be bookmarked or shared.
+// hideLabel keeps the label for screen readers only, where the "any" choice already says what it is.
+function FilterSelect({label, name, anyLabel, options, searchParams, setFilter, hideLabel = false, className = ''}) {
+    return (
+        <label className={`field ${className}`}>
+            <span className={hideLabel ? 'visually-hidden' : 'field-label'}>{label}</span>
+            <select value={searchParams.get(name) ?? ''} onChange={event => setFilter(name, event.target.value)}>
+                <option value="">{anyLabel}</option>
+                {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+            </select>
+        </label>
+    );
+}
+
+function SlidersIcon() {
+    return (
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor"
+             strokeWidth="2" strokeLinecap="round">
+            <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/>
+            <circle cx="16" cy="6" r="2"/>
+            <circle cx="10" cy="12" r="2"/>
+            <circle cx="18" cy="18" r="2"/>
+        </svg>
+    );
+}
+
+// Every car for sale, with search, filters and sorting. Anyone can browse; no login needed.
+// Only the search box and the municipality show at first; the other filters open with "More filters".
+// Sorting sits apart, just above the results.
 export default function CarsPage() {
-    const {t} = useLanguage();
+    const {t, municipalityOptions} = useLanguage();
     const {api} = useSession();
+    const [searchParams, setSearchParams] = useSearchParams();
     useTitle('title.cars');
 
+    const query = searchParams.toString();
     const {data, error} = useLoad(async () => {
-        const [cars, customers] = await Promise.all([api('GET', '/api/cars'), api('GET', '/api/customers')]);
-        return {
-            cars: [...cars].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
-            sellers: new Map(customers.map(customer => [customer.id, customer])),
-        };
-    });
+        const apiQuery = apiSearchParams(searchParams).toString();
+        const [cars, customers] = await Promise.all([
+            api('GET', apiQuery ? `/api/cars?${apiQuery}` : '/api/cars'),
+            api('GET', '/api/customers'),
+        ]);
+        return {cars, sellers: new Map(customers.map(customer => [customer.id, customer]))};
+    }, [query]);
 
+    const setFilter = (name, value) => setSearchParams(previous => withParam(previous, name, value), {replace: true});
+    const [text, setText] = useDebouncedParam(searchParams, setSearchParams, 'q');
+    const [minPrice, setMinPrice] = useDebouncedParam(searchParams, setSearchParams, 'minPrice');
+    const [maxPrice, setMaxPrice] = useDebouncedParam(searchParams, setSearchParams, 'maxPrice');
+    const [maxMileage, setMaxMileage] = useDebouncedParam(searchParams, setSearchParams, 'maxMileage');
+
+    const filtering = [...searchParams.keys()].some(name => name !== 'sort');
+    const priceFiltered = searchParams.has('minPrice') || searchParams.has('maxPrice');
+    const detailedCount = DETAILED_FILTERS.filter(name => (name === 'price' ? priceFiltered : searchParams.has(name))).length;
+    // Opened already when the address has detailed filters (a shared or bookmarked search), so they show
+    const [detailedOpen, setDetailedOpen] = useState(detailedCount > 0);
+    // Clearing keeps the chosen sort order
+    const clearFilters = () => setSearchParams(previous => withParam(new URLSearchParams(), 'sort', previous.get('sort')),
+        {replace: true});
+    const selectProps = {searchParams, setFilter};
+
+    let results;
     if (error) {
-        return <LoadError error={error}/>;
-    }
-    if (!data) {
-        return <Loading/>;
+        results = <LoadError error={error}/>;
+    } else if (!data) {
+        results = <Loading/>;
+    } else if (!data.cars.length) {
+        results = (
+            <div className="empty">
+                {filtering ? (
+                    <>
+                        <p>{t('cars.noMatches')}</p>
+                        <button type="button" className="button secondary" onClick={clearFilters}>{t('filters.clear')}</button>
+                    </>
+                ) : (
+                    <>
+                        <p>{t('cars.empty')}</p>
+                        <Link className="button" to="/my-cars">{t('cars.listFirst')}</Link>
+                    </>
+                )}
+            </div>
+        );
+    } else {
+        results = (
+            <div className="car-grid">
+                {data.cars.map(car => <CarCard key={car.id} car={car} seller={data.sellers.get(car.customerId)}/>)}
+            </div>
+        );
     }
 
-    const {cars, sellers} = data;
-    const sellerCount = new Set(cars.map(car => car.customerId)).size;
+    let summary = null;
+    if (data) {
+        summary = filtering
+            ? t('cars.matches', {count: data.cars.length})
+            : t('cars.summary', {cars: data.cars.length, sellers: new Set(data.cars.map(car => car.customerId)).size});
+    }
 
     return (
         <>
             <PageHeader
                 eyebrow={t('cars.eyebrow')}
                 title={t('cars.title')}
-                intro={t('cars.summary', {cars: cars.length, sellers: sellerCount})}
                 action={<Link className="button" to="/my-cars">{t('cars.sell')}</Link>}/>
-            {cars.length ? (
-                <div className="car-grid">
-                    {cars.map(car => <CarCard key={car.id} car={car} seller={sellers.get(car.customerId)}/>)}
+
+            <section className="filters" aria-label={t('filters.label')}>
+                <div className="filters-main">
+                    <label className="field filter-search">
+                        <span className="visually-hidden">{t('filters.search')}</span>
+                        <input type="search" value={text} onChange={event => setText(event.target.value)}
+                               placeholder={t('filters.search')}/>
+                    </label>
+                    <FilterSelect label={t('filters.municipality')} name="municipality" hideLabel
+                                  className="filter-municipality" anyLabel={t('filters.anyMunicipality')}
+                                  options={[[SKOPJE_CITY_FILTER, t('municipality.skopjeCity')], ...municipalityOptions()]}
+                                  {...selectProps}/>
+                    <button type="button" className={`button secondary filters-more ${detailedOpen ? 'open' : ''}`}
+                            aria-expanded={detailedOpen} aria-controls="detailed-filters"
+                            onClick={() => setDetailedOpen(open => !open)}>
+                        <SlidersIcon/>
+                        <span>{t('filters.more')}</span>
+                        {detailedCount > 0 && <span className="filters-count">{detailedCount}</span>}
+                        <span className="chevron" aria-hidden="true">▾</span>
+                    </button>
                 </div>
-            ) : (
-                <div className="empty">
-                    <p>{t('cars.empty')}</p>
-                    <Link className="button" to="/my-cars">{t('cars.listFirst')}</Link>
-                </div>
-            )}
+
+                {detailedOpen && (
+                    <div className="filters-detailed" id="detailed-filters">
+                        <FilterSelect label={t('filters.brand')} name="brand" anyLabel={t('filters.anyBrand')}
+                                      options={BRANDS.map(brand => [brand, brand])} {...selectProps}/>
+                        <div className="field filter-price">
+                            <span className="field-label">{t('filters.price')}</span>
+                            <div className="price-range">
+                                <input type="number" min="0" inputMode="numeric" value={minPrice}
+                                       placeholder={t('filters.from')} aria-label={`${t('filters.price')} ${t('filters.from')}`}
+                                       onChange={event => setMinPrice(event.target.value)}/>
+                                <input type="number" min="0" inputMode="numeric" value={maxPrice}
+                                       placeholder={t('filters.to')} aria-label={`${t('filters.price')} ${t('filters.to')}`}
+                                       onChange={event => setMaxPrice(event.target.value)}/>
+                                <select value={searchParams.get('priceCurrency') ?? 'EUR'} aria-label={t('carForm.currency')}
+                                        onChange={event => setFilter('priceCurrency', event.target.value === 'EUR' ? '' : event.target.value)}>
+                                    <option value="EUR">€</option>
+                                    <option value="MKD">ден.</option>
+                                </select>
+                            </div>
+                            {priceFiltered && <span className="field-hint">{t('filters.priceHint')}</span>}
+                        </div>
+                        <FilterSelect label={t('filters.yearFrom')} name="minYear" anyLabel={t('filters.any')}
+                                      options={YEARS.map(year => [year, year])} {...selectProps}/>
+                        <FilterSelect label={t('filters.yearTo')} name="maxYear" anyLabel={t('filters.any')}
+                                      options={YEARS.map(year => [year, year])} {...selectProps}/>
+                        <label className="field">
+                            <span className="field-label">{t('filters.maxMileage')}</span>
+                            <input type="number" min="0" step="1000" inputMode="numeric" value={maxMileage}
+                                   placeholder={t('filters.any')} onChange={event => setMaxMileage(event.target.value)}/>
+                        </label>
+                        <FilterSelect label={t('filters.fuel')} name="fuelType" anyLabel={t('filters.anyFuel')}
+                                      options={FUEL_TYPES.map(fuel => [fuel, t(`fuel.${fuel}`)])} {...selectProps}/>
+                        <FilterSelect label={t('filters.transmission')} name="transmission"
+                                      anyLabel={t('filters.anyTransmission')}
+                                      options={TRANSMISSIONS.map(type => [type, t(`transmission.${type}`)])} {...selectProps}/>
+                        <FilterSelect label={t('filters.seller')} name="sellerType" anyLabel={t('filters.anySeller')}
+                                      options={SELLER_TYPES.map(type => [type, t(`sellerType.${type}`)])} {...selectProps}/>
+                    </div>
+                )}
+            </section>
+
+            <div className="results-bar">
+                <p className="results-count">
+                    {summary}
+                    {filtering && (
+                        <button type="button" className="link-button" onClick={clearFilters}>{t('filters.clear')}</button>
+                    )}
+                </p>
+                <label className="sort-select">
+                    <span>{t('filters.sort')}</span>
+                    <select value={searchParams.get('sort') ?? ''} onChange={event => setFilter('sort', event.target.value)}>
+                        <option value="">{t('sort.newest')}</option>
+                        {SORT_ORDERS.slice(1).map(order => <option key={order} value={order}>{t(`sort.${order}`)}</option>)}
+                    </select>
+                </label>
+            </div>
+
+            {results}
         </>
     );
 }

@@ -19,7 +19,7 @@ export default function SignupPage() {
         await request('POST', '/api/accounts', {username, email, password}, null);
         await login(username, password);
         toast(t('signup.done'));
-        navigate('/cars');
+        navigate('/');
     }
 
     return (

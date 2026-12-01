@@ -14,6 +14,7 @@ function basicAuth({username, password}) {
 }
 
 // One request to the backend. credentials is {username, password}, or null to send no login at all.
+// body is sent as JSON, except FormData (file uploads), which the browser encodes itself.
 export async function request(method, path, body, credentials) {
     // X-Requested-With makes Spring Security answer a failed login with a plain 401
     // instead of a WWW-Authenticate challenge, which would pop up the browser's own login box
@@ -21,14 +22,15 @@ export async function request(method, path, body, credentials) {
     if (credentials) {
         headers.Authorization = basicAuth(credentials);
     }
-    if (body !== undefined) {
+    const isUpload = body instanceof FormData;
+    if (body !== undefined && !isUpload) {
         headers['Content-Type'] = 'application/json';
     }
 
     const response = await fetch(path, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined || isUpload ? body : JSON.stringify(body),
     });
     const text = await response.text();
     let data = null;
