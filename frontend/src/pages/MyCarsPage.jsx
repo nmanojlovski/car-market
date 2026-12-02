@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {Link, useSearchParams} from 'react-router-dom';
 import CarCard from '../components/CarCard.jsx';
 import CarForm from '../components/CarForm.jsx';
+import Pagination, {usePageParam, useStayWithinPages} from '../components/Pagination.jsx';
 import {LoadError, Loading, PageHeader} from '../components/PageParts.jsx';
 import {useToast} from '../components/Toast.jsx';
 import {useLoad, useTitle} from '../hooks.js';
@@ -17,16 +18,20 @@ export default function MyCarsPage() {
     const [editing, setEditing] = useState(undefined);
     const [deletingId, setDeletingId] = useState(null);
     const formSlot = useRef(null);
+    const listTop = useRef(null);
+    const [page, setPage] = usePageParam();
     useTitle('title.myCars');
 
     const {data, error, reload} = useLoad(async () => {
         const account = await refreshAccount();
         if (!account.customerId) {
-            return {hasProfile: false, cars: []};
+            return {hasProfile: false, cars: [], totalItems: 0, totalPages: 0};
         }
-        const cars = await api('GET', `/api/cars?sellerId=${encodeURIComponent(account.customerId)}`);
-        return {hasProfile: true, cars};
-    });
+        const result = await api('GET', `/api/cars?sellerId=${encodeURIComponent(account.customerId)}&page=${page - 1}`);
+        return {hasProfile: true, cars: result.items, page: result.page, totalItems: result.totalItems,
+            totalPages: result.totalPages};
+    }, [page]);
+    useStayWithinPages(data?.hasProfile ? data : null, page, setPage);
 
     // "Edit listing" on a car's page links here with ?edit=<car id>, and "List a car" on the home page with
     // ?new=1: open that form
@@ -34,16 +39,23 @@ export default function MyCarsPage() {
     const editId = searchParams.get('edit');
     const listNew = searchParams.has('new');
     useEffect(() => {
-        if ((editId || listNew) && data) {
-            const car = editId && data.cars.find(candidate => candidate.id === editId);
-            if (car) {
-                setEditing(car);
-            } else if (listNew) {
-                setEditing(null);
-            }
-            setSearchParams({}, {replace: true});
+        if (!(editId || listNew) || !data) {
+            return;
         }
-    }, [editId, listNew, data, setSearchParams]);
+        setSearchParams({}, {replace: true});
+        if (listNew) {
+            setEditing(null);
+            return;
+        }
+        // The car may be on another page of the list; then fetch it on its own
+        const car = data.cars.find(candidate => candidate.id === editId);
+        if (car) {
+            setEditing(car);
+        } else {
+            api('GET', `/api/cars/${editId}`).then(setEditing, () => {
+            });
+        }
+    }, [editId, listNew, data, setSearchParams, api]);
 
     // Scroll an opened form just below the sticky top bar instead of underneath it
     useEffect(() => {
@@ -86,8 +98,14 @@ export default function MyCarsPage() {
             await api('POST', '/api/cars', form);
         }
         toast(editing ? t('myCars.updated') : t('myCars.listed'));
+        const listedNew = !editing;
         setEditing(undefined);
-        reload();
+        // A new car is the newest, so it is at the top of page 1
+        if (listedNew && page > 1) {
+            setPage(1);
+        } else {
+            reload();
+        }
     }
 
     async function deleteCar(car) {
@@ -113,7 +131,7 @@ export default function MyCarsPage() {
         <>
             <PageHeader
                 title={t('myCars.title')}
-                intro={t('myCars.summary', {count: cars.length})}
+                intro={t('myCars.summary', {count: data.totalItems})}
                 action={<button type="button" className="button" onClick={() => setEditing(null)}>{t('myCars.add')}</button>}/>
             <div ref={formSlot}>
                 {editing !== undefined && (
@@ -125,21 +143,24 @@ export default function MyCarsPage() {
                 )}
             </div>
             {cars.length ? (
-                <div className="car-grid">
-                    {cars.map(car => (
-                        <CarCard key={car.id} car={car} actions={
-                            <>
-                                <button type="button" className="button small" onClick={() => setEditing(car)}>
-                                    {t('edit')}
-                                </button>
-                                <button type="button" className="button small secondary" disabled={deletingId === car.id}
-                                        onClick={() => deleteCar(car)}>
-                                    {t('delete')}
-                                </button>
-                            </>
-                        }/>
-                    ))}
-                </div>
+                <>
+                    <div className="car-grid" ref={listTop}>
+                        {cars.map(car => (
+                            <CarCard key={car.id} car={car} actions={
+                                <>
+                                    <button type="button" className="button small" onClick={() => setEditing(car)}>
+                                        {t('edit')}
+                                    </button>
+                                    <button type="button" className="button small secondary" disabled={deletingId === car.id}
+                                            onClick={() => deleteCar(car)}>
+                                        {t('delete')}
+                                    </button>
+                                </>
+                            }/>
+                        ))}
+                    </div>
+                    <Pagination page={page} totalPages={data.totalPages} onChange={setPage} scrollTo={listTop}/>
+                </>
             ) : (
                 <div className="empty"><p>{t('myCars.empty')}</p></div>
             )}

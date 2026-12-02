@@ -5,6 +5,7 @@ import com.manojlovski.carmarket.model.enums.FuelType;
 import com.manojlovski.carmarket.model.enums.Municipality;
 import com.manojlovski.carmarket.model.enums.SellerType;
 import com.manojlovski.carmarket.model.enums.Transmission;
+import jakarta.validation.constraints.Min;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -15,6 +16,17 @@ import java.util.List;
 @Getter
 @Setter
 public class CarSearchRequest {
+
+    public static final int DEFAULT_PAGE_SIZE = 20;
+    public static final int MAX_PAGE_SIZE = 50;
+
+    // Which page of results, counting from 0
+    @Min(0)
+    private int page = 0;
+
+    // Cars per page: 20 unless asked, and never more than 50, so nobody can download every car at once
+    @Min(1)
+    private int size = DEFAULT_PAGE_SIZE;
 
     // Text to find in the brand, model or description
     private String q;
@@ -48,4 +60,8 @@ public class CarSearchRequest {
 
     // newest (the default), price-asc, price-desc, year-desc or mileage-asc
     private String sort;
+
+    public int pageSize() {
+        return Math.min(size, MAX_PAGE_SIZE);
+    }
 }

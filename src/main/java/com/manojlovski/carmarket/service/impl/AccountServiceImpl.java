@@ -12,9 +12,11 @@ import com.manojlovski.carmarket.repository.AccountRepository;
 import com.manojlovski.carmarket.repository.CustomerRepository;
 import com.manojlovski.carmarket.service.AccountService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +41,7 @@ public class AccountServiceImpl implements AccountService {
     @Override
     @Transactional
     public AccountResponse createAccount(AccountRequest accountRequest) {
+        requireNoAtSign(accountRequest.getUsername());
         requireUniqueUsernameAndEmail(accountRequest, null);
 
         Account account = new Account();
@@ -55,6 +58,10 @@ public class AccountServiceImpl implements AccountService {
     public AccountResponse updateAccount(String id, AccountRequest accountRequest) {
         requireOwnAccount(id);
         Account account = findAccount(id);
+        // An account made before usernames had to be free of "@" may keep its name, but not pick a new one with it
+        if (!accountRequest.getUsername().equals(account.getUsername())) {
+            requireNoAtSign(accountRequest.getUsername());
+        }
         requireUniqueUsernameAndEmail(accountRequest, id);
 
         account.setUsername(accountRequest.getUsername());
@@ -88,6 +95,13 @@ public class AccountServiceImpl implements AccountService {
     private void requireOwnAccount(String id) {
         if (!id.equals(securityContext.getPrincipal().getAccountId())) {
             throw new ForbiddenException("You can only access your own account");
+        }
+    }
+
+    // So that a username can never be mistaken for an email when logging in
+    private static void requireNoAtSign(String username) {
+        if (username.contains("@")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Username must not contain @");
         }
     }
 

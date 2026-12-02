@@ -61,8 +61,7 @@ export const TRANSLATIONS = {
 
         'cars.eyebrow': 'Marketplace',
         'cars.title': 'Cars for sale',
-        'cars.summary': ({cars, sellers}) =>
-            `${cars} ${cars === 1 ? 'car' : 'cars'} from ${sellers} ${sellers === 1 ? 'seller' : 'sellers'}`,
+        'cars.summary': ({count, number}) => `${number} ${count === 1 ? 'car' : 'cars'} for sale`,
         'cars.sell': 'Sell a car',
         'cars.empty': 'No cars are listed yet.',
         'cars.listFirst': 'List the first one',
@@ -216,7 +215,11 @@ export const TRANSLATIONS = {
         'sort.price-desc': 'Price: high to low',
         'sort.year-desc': 'Year: newest',
         'sort.mileage-asc': 'Mileage: lowest',
-        'cars.matches': ({count}) => `${count} ${count === 1 ? 'car matches' : 'cars match'} your search`,
+        'cars.matches': ({count, number}) => `${number} ${count === 1 ? 'car matches' : 'cars match'} your search`,
+        'pages.label': 'Pages',
+        'pages.previous': 'Previous',
+        'pages.next': 'Next',
+        'pages.page': 'Page {page}',
         'cars.noMatches': 'No cars match your search.',
         'card.photos': ({count}) => `${count} ${count === 1 ? 'photo' : 'photos'}`,
 
@@ -328,7 +331,7 @@ export const TRANSLATIONS = {
 
         'cars.eyebrow': 'Огласник',
         'cars.title': 'Автомобили за продажба',
-        'cars.summary': ({cars, sellers}) => `Огласи: ${cars} · Продавачи: ${sellers}`,
+        'cars.summary': ({number}) => `Огласи: ${number}`,
         'cars.sell': 'Продај автомобил',
         'cars.empty': 'Сè уште нема објавени автомобили.',
         'cars.listFirst': 'Објави го првиот',
@@ -482,7 +485,11 @@ export const TRANSLATIONS = {
         'sort.price-desc': 'Цена: од највисока',
         'sort.year-desc': 'Година: најнова',
         'sort.mileage-asc': 'Километри: најмалку',
-        'cars.matches': ({count}) => `Пронајдени огласи: ${count}`,
+        'cars.matches': ({number}) => `Пронајдени огласи: ${number}`,
+        'pages.label': 'Страници',
+        'pages.previous': 'Претходна',
+        'pages.next': 'Следна',
+        'pages.page': 'Страница {page}',
         'cars.noMatches': 'Нема автомобили што одговараат на пребарувањето.',
         'card.photos': ({count}) => `Фотографии: ${count}`,
 
@@ -559,6 +566,8 @@ export const MK_API_MESSAGES = [
     [/^Choose at least one photo$/, 'Избери барем една фотографија.'],
     [/^Only JPEG, PNG or WebP images are allowed$/, 'Дозволени се само JPEG, PNG или WebP слики.'],
     [/^Each photo can be at most (\d+) MB$/, 'Секоја фотографија може да има најмногу $1 MB.'],
+    [/^All photos together can be at most (\d+) MB$/, 'Сите фотографии заедно можат да имаат најмногу $1 MB.'],
+    [/^Username must not contain @$/, 'Корисничкото име не смее да содржи @.'],
 ];
 
 export const MK_VALIDATION_MESSAGES = [
@@ -566,7 +575,6 @@ export const MK_VALIDATION_MESSAGES = [
     [/^must not be null$/, 'е задолжително'],
     [/^size must be between \d+ and (\d+)$/, 'може да има најмногу $1 знаци'],
     [/^must be a well-formed email address$/, 'мора да биде валидна адреса за е-пошта'],
-    [/^must not contain @$/, 'не смее да содржи @'],
     [/^must be greater than or equal to (.+)$/, 'мора да биде најмалку $1'],
     [/^must be less than or equal to (.+)$/, 'мора да биде најмногу $1'],
     [/^must be greater than (.+)$/, 'мора да биде поголемо од $1'],

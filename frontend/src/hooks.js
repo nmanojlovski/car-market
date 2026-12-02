@@ -35,9 +35,13 @@ export function useLoad(load, deps = []) {
     return {...state, reload};
 }
 
-// Returns a copy of the search parameters with name set to value, or removed when value is empty
+// Returns a copy of the search parameters with name set to value, or removed when value is empty.
+// Changing anything but the page itself (a filter, the sort) starts again from page 1.
 export function withParam(searchParams, name, value) {
     const next = new URLSearchParams(searchParams);
+    if (name !== 'page') {
+        next.delete('page');
+    }
     if (value === '' || value === null || value === undefined) {
         next.delete(name);
     } else {

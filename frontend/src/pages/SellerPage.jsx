@@ -1,6 +1,8 @@
+import {useRef} from 'react';
 import {Link, useParams} from 'react-router-dom';
 import {ApiError} from '../api.js';
 import CarCard, {PinIcon} from '../components/CarCard.jsx';
+import Pagination, {usePageParam, useStayWithinPages} from '../components/Pagination.jsx';
 import {LoadError, Loading} from '../components/PageParts.jsx';
 import {useLoad, useTitle} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
@@ -12,15 +14,18 @@ export default function SellerPage() {
     const {id} = useParams();
     const {t, formatDate, cityName} = useLanguage();
     const {api, session} = useSession();
+    const [page, setPage] = usePageParam();
+    const carsTop = useRef(null);
 
     const {data, error} = useLoad(async () => {
         const [seller, cars] = await Promise.all([
             api('GET', `/api/customers/${id}`),
-            api('GET', `/api/cars?sellerId=${encodeURIComponent(id)}`),
+            api('GET', `/api/cars?sellerId=${encodeURIComponent(id)}&page=${page - 1}`),
         ]);
         return {seller, cars};
-    }, [id]);
+    }, [id, page]);
     useTitle('title.seller', data?.seller.name);
+    useStayWithinPages(data?.cars, page, setPage);
 
     const backLink = <Link className="back-link" to="/cars">‹ {t('details.back')}</Link>;
 
@@ -48,7 +53,7 @@ export default function SellerPage() {
                     </span>
                     <h1 className="page-title">{seller.name}</h1>
                     <p className="muted">
-                        {t('seller.since', {date: formatDate(seller.createdAt)})} · {t('seller.listings', {count: cars.length})}
+                        {t('seller.since', {date: formatDate(seller.createdAt)})} · {t('seller.listings', {count: cars.totalItems})}
                     </p>
                 </div>
                 {(seller.phone || seller.city) && (
@@ -67,11 +72,14 @@ export default function SellerPage() {
                 </div>
             )}
 
-            <h2 className="section-title seller-cars-title">{t('seller.carsTitle')}</h2>
-            {cars.length ? (
-                <div className="car-grid">
-                    {cars.map(car => <CarCard key={car.id} car={car}/>)}
-                </div>
+            <h2 className="section-title seller-cars-title" ref={carsTop}>{t('seller.carsTitle')}</h2>
+            {cars.items.length ? (
+                <>
+                    <div className="car-grid">
+                        {cars.items.map(car => <CarCard key={car.id} car={car}/>)}
+                    </div>
+                    <Pagination page={page} totalPages={cars.totalPages} onChange={setPage} scrollTo={carsTop}/>
+                </>
             ) : (
                 <div className="empty"><p>{t('seller.noCars')}</p></div>
             )}

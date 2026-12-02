@@ -2,7 +2,6 @@ package com.manojlovski.carmarket.dto.request;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
@@ -11,10 +10,9 @@ import lombok.Setter;
 @Setter
 public class AccountRequest {
 
-    // No "@", so that a username can never be mistaken for an email when logging in
+    // Can't contain "@" (checked in AccountServiceImpl, which lets accounts from before that rule keep theirs)
     @NotBlank
     @Size(max = 40)
-    @Pattern(regexp = "[^@]*", message = "must not contain @")
     private String username;
 
     @NotBlank

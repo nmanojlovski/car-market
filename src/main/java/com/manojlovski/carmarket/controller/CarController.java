@@ -3,6 +3,7 @@ package com.manojlovski.carmarket.controller;
 import com.manojlovski.carmarket.dto.request.CarRequest;
 import com.manojlovski.carmarket.dto.request.CarSearchRequest;
 import com.manojlovski.carmarket.dto.response.CarResponse;
+import com.manojlovski.carmarket.dto.response.PageResponse;
 import com.manojlovski.carmarket.service.CarService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -21,9 +22,10 @@ public class CarController {
 
     private final CarService carService;
 
-    // All cars, or only those matching the filters given as query parameters (see CarSearchRequest)
+    // One page of the cars matching the filters given as query parameters, 20 per page unless asked for
+    // (see CarSearchRequest). A page past the end has no cars rather than being an error.
     @GetMapping
-    public List<CarResponse> searchCars(CarSearchRequest search) {
+    public PageResponse<CarResponse> searchCars(@Valid CarSearchRequest search) {
         return carService.search(search);
     }
 

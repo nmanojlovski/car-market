@@ -17,16 +17,19 @@ import java.util.Optional;
 public class CustomUserDetailsService implements UserDetailsService {
     private final AccountRepository accountRepository;
 
-    // People log in with their username or their email. Usernames can't contain "@", so the two never clash.
-    // The email may be typed in any case, as long as that doesn't make it match more than one account.
+    // People log in with their username or their email. Anything with an "@" is looked up as an email first
+    // (in any case, as long as that doesn't make it match more than one account), and only then as a username,
+    // for accounts made before usernames had to be free of "@". So an old username can't block someone else's
+    // email login.
     @Override
     public UserDetails loadUserByUsername(String login) throws UsernameNotFoundException {
-        Account account = accountRepository.findByUsername(login)
-                .or(() -> accountRepository.findByEmail(login))
-                .or(() -> onlyMatch(accountRepository.findAllByEmailIgnoreCase(login)))
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+        Optional<Account> account = login.contains("@")
+                ? accountRepository.findByEmail(login)
+                        .or(() -> onlyMatch(accountRepository.findAllByEmailIgnoreCase(login)))
+                        .or(() -> accountRepository.findByUsername(login))
+                : accountRepository.findByUsername(login);
 
-        return mapToCustomUserDetails(account);
+        return mapToCustomUserDetails(account.orElseThrow(() -> new UsernameNotFoundException("User not found")));
     }
 
     private static Optional<Account> onlyMatch(List<Account> accounts) {

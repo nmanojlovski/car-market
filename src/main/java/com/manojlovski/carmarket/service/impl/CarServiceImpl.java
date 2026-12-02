@@ -7,6 +7,7 @@ import com.manojlovski.carmarket.config.security.context.SecurityContext;
 import com.manojlovski.carmarket.dto.request.CarRequest;
 import com.manojlovski.carmarket.dto.request.CarSearchRequest;
 import com.manojlovski.carmarket.dto.response.CarResponse;
+import com.manojlovski.carmarket.dto.response.PageResponse;
 import com.manojlovski.carmarket.model.Car;
 import com.manojlovski.carmarket.model.Customer;
 import com.manojlovski.carmarket.repository.CarPhotoRepository;
@@ -42,8 +43,9 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CarResponse> search(CarSearchRequest search) {
-        return mapToCarResponses(carSearchRepository.search(search));
+    public PageResponse<CarResponse> search(CarSearchRequest search) {
+        CarSearchRepository.Result result = carSearchRepository.search(search);
+        return PageResponse.of(mapToCarResponses(result.cars()), search.getPage(), search.pageSize(), result.total());
     }
 
     @Transactional
@@ -178,6 +180,8 @@ public class CarServiceImpl implements CarService {
         carResponse.setMunicipality(car.getMunicipality());
         carResponse.setPhotoIds(photoIds);
         carResponse.setCustomerId(car.getCustomer().getId());
+        carResponse.setSellerName(car.getCustomer().getName());
+        carResponse.setSellerType(car.getCustomer().getSellerType());
         carResponse.setCreatedAt(car.getCreatedAt());
         carResponse.setUpdatedAt(car.getUpdatedAt());
 

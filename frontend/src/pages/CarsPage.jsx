@@ -1,6 +1,7 @@
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import {Link, useSearchParams} from 'react-router-dom';
 import CarCard from '../components/CarCard.jsx';
+import Pagination, {usePageParam, useStayWithinPages} from '../components/Pagination.jsx';
 import {LoadError, Loading, PageHeader} from '../components/PageParts.jsx';
 import {BRANDS, FUEL_TYPES, SELLER_TYPES, SORT_ORDERS, TRANSMISSIONS, YEARS} from '../constants.js';
 import {useDebouncedParam, useLoad, useTitle, withParam} from '../hooks.js';
@@ -37,24 +38,33 @@ function SlidersIcon() {
     );
 }
 
-// Every car for sale, with search, filters and sorting. Anyone can browse; no login needed.
+// The seller as a car card shows them: name and type come with each car; phone and city are on their page
+function sellerOf(car) {
+    return {id: car.customerId, name: car.sellerName, sellerType: car.sellerType};
+}
+
+// Every car for sale, 20 to a page, with search, filters and sorting. Anyone can browse; no login needed.
 // Only the search box and the municipality show at first; the other filters open with "More filters".
 // Sorting sits apart, just above the results.
 export default function CarsPage() {
-    const {t, municipalityOptions} = useLanguage();
+    const {t, municipalityOptions, formatNumber} = useLanguage();
     const {api} = useSession();
     const [searchParams, setSearchParams] = useSearchParams();
+    const [page, setPage] = usePageParam();
+    const resultsTop = useRef(null);
     useTitle('title.cars');
 
     const query = searchParams.toString();
-    const {data, error} = useLoad(async () => {
-        const apiQuery = apiSearchParams(searchParams).toString();
-        const [cars, customers] = await Promise.all([
-            api('GET', apiQuery ? `/api/cars?${apiQuery}` : '/api/cars'),
-            api('GET', '/api/customers'),
-        ]);
-        return {cars, sellers: new Map(customers.map(customer => [customer.id, customer]))};
+    const {data, error} = useLoad(() => {
+        const params = apiSearchParams(searchParams);
+        params.delete('page');
+        if (page > 1) {
+            params.set('page', String(page - 1));
+        }
+        const apiQuery = params.toString();
+        return api('GET', apiQuery ? `/api/cars?${apiQuery}` : '/api/cars');
     }, [query]);
+    useStayWithinPages(data, page, setPage);
 
     const setFilter = (name, value) => setSearchParams(previous => withParam(previous, name, value), {replace: true});
     const [text, setText] = useDebouncedParam(searchParams, setSearchParams, 'q');
@@ -62,7 +72,8 @@ export default function CarsPage() {
     const [maxPrice, setMaxPrice] = useDebouncedParam(searchParams, setSearchParams, 'maxPrice');
     const [maxMileage, setMaxMileage] = useDebouncedParam(searchParams, setSearchParams, 'maxMileage');
 
-    const filtering = [...searchParams.keys()].some(name => name !== 'sort');
+    // The sort order and the page number aren't filters
+    const filtering = [...searchParams.keys()].some(name => name !== 'sort' && name !== 'page');
     const priceFiltered = searchParams.has('minPrice') || searchParams.has('maxPrice');
     const detailedCount = DETAILED_FILTERS.filter(name => (name === 'price' ? priceFiltered : searchParams.has(name))).length;
     // Opened already when the address has detailed filters (a shared or bookmarked search), so they show
@@ -77,7 +88,7 @@ export default function CarsPage() {
         results = <LoadError error={error}/>;
     } else if (!data) {
         results = <Loading/>;
-    } else if (!data.cars.length) {
+    } else if (!data.items.length) {
         results = (
             <div className="empty">
                 {filtering ? (
@@ -95,17 +106,19 @@ export default function CarsPage() {
         );
     } else {
         results = (
-            <div className="car-grid">
-                {data.cars.map(car => <CarCard key={car.id} car={car} seller={data.sellers.get(car.customerId)}/>)}
-            </div>
+            <>
+                <div className="car-grid">
+                    {data.items.map(car => <CarCard key={car.id} car={car} seller={sellerOf(car)}/>)}
+                </div>
+                <Pagination page={page} totalPages={data.totalPages} onChange={setPage} scrollTo={resultsTop}/>
+            </>
         );
     }
 
     let summary = null;
     if (data) {
-        summary = filtering
-            ? t('cars.matches', {count: data.cars.length})
-            : t('cars.summary', {cars: data.cars.length, sellers: new Set(data.cars.map(car => car.customerId)).size});
+        const counted = {count: data.totalItems, number: formatNumber(data.totalItems)};
+        summary = filtering ? t('cars.matches', counted) : t('cars.summary', counted);
     }
 
     return (
@@ -177,7 +190,7 @@ export default function CarsPage() {
                 )}
             </section>
 
-            <div className="results-bar">
+            <div className="results-bar" ref={resultsTop}>
                 <p className="results-count">
                     {summary}
                     {filtering && (

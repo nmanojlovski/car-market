@@ -3,6 +3,7 @@ package com.manojlovski.carmarket.dto.response;
 import com.manojlovski.carmarket.model.enums.Currency;
 import com.manojlovski.carmarket.model.enums.FuelType;
 import com.manojlovski.carmarket.model.enums.Municipality;
+import com.manojlovski.carmarket.model.enums.SellerType;
 import com.manojlovski.carmarket.model.enums.Transmission;
 import lombok.Getter;
 import lombok.Setter;
@@ -47,6 +48,11 @@ public class CarResponse {
     private List<String> photoIds;
 
     private String customerId;
+
+    // Enough of the seller to show on a car card. Their phone and city are on their own page.
+    private String sellerName;
+
+    private SellerType sellerType;
 
     private Instant createdAt;
 

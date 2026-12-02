@@ -14,7 +14,7 @@ export default function HomePage() {
     useTitle(null);
 
     // The newest cars, so everyone sees what's for sale straight away
-    const {data} = useLoad(() => api('GET', '/api/cars'));
+    const {data} = useLoad(() => api('GET', `/api/cars?size=${LATEST_COUNT}`));
 
     return (
         <>
@@ -30,14 +30,14 @@ export default function HomePage() {
                 </div>
             </section>
 
-            {data?.length > 0 && (
+            {data?.items.length > 0 && (
                 <section className="latest">
                     <div className="toolbar">
                         <h2 className="section-title">{t('home.latest')}</h2>
                         <Link className="text-link" to="/cars">{t('home.browseAll')} →</Link>
                     </div>
                     <div className="car-grid">
-                        {data.slice(0, LATEST_COUNT).map(car => <CarCard key={car.id} car={car}/>)}
+                        {data.items.map(car => <CarCard key={car.id} car={car}/>)}
                     </div>
                 </section>
             )}

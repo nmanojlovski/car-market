@@ -3,12 +3,16 @@ package com.manojlovski.carmarket;
 import com.manojlovski.carmarket.dto.response.AccountResponse;
 import com.manojlovski.carmarket.dto.response.CarResponse;
 import com.manojlovski.carmarket.dto.response.CustomerResponse;
+import com.manojlovski.carmarket.model.Account;
 import com.manojlovski.carmarket.model.enums.City;
 import com.manojlovski.carmarket.model.enums.Currency;
 import com.manojlovski.carmarket.model.enums.FuelType;
 import com.manojlovski.carmarket.model.enums.Municipality;
+import com.manojlovski.carmarket.model.enums.SellerType;
 import com.manojlovski.carmarket.model.enums.Transmission;
+import com.manojlovski.carmarket.repository.AccountRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -17,11 +21,14 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +56,16 @@ class CarMarketApiTest extends IntegrationTest {
     private record User(String username, String accountId) {
     }
 
+    // One page of GET /api/cars
+    private record CarPage(List<CarResponse> items, int page, int size, long totalItems, int totalPages) {
+    }
+
+    @Autowired
+    private AccountRepository accountRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     // The first bytes of a JPEG and a PNG file, which is all the server checks
     private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F'};
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 13};
@@ -63,6 +80,11 @@ class CarMarketApiTest extends IntegrationTest {
         assertThat(rest.getForEntity("/api/cars", String.class).getStatusCode()).isEqualTo(OK);
         assertThat(rest.getForEntity("/api/cars/" + carId, String.class).getStatusCode()).isEqualTo(OK);
         assertThat(rest.getForEntity("/api/customers/" + customerId, String.class).getStatusCode()).isEqualTo(OK);
+        assertThat(rest.getForEntity("/api/customers", String.class).getStatusCode())
+                .as("the list of every seller and their phone").isEqualTo(UNAUTHORIZED);
+        CarResponse car = rest.getForObject("/api/cars/" + carId, CarResponse.class);
+        assertThat(car.getSellerName()).isEqualTo("Seller " + alice.username());
+        assertThat(car.getSellerType()).isEqualTo(SellerType.INDIVIDUAL);
 
         assertThat(rest.postForEntity("/api/cars", carForm(carBody("Audi", new BigDecimal("1.00")), JPEG), String.class)
                 .getStatusCode()).isEqualTo(UNAUTHORIZED);
@@ -336,6 +358,82 @@ class CarMarketApiTest extends IntegrationTest {
     }
 
     @Test
+    void searchResultsComeInPages() {
+        User seller = signUp();
+        String sellerId = createCustomer(seller);
+        // 23 cars of the same year at only three prices, so most of them tie when sorted
+        List<String> prices = List.of("9000", "12000", "15000");
+        for (int i = 0; i < 23; i++) {
+            Map<String, Object> body = new HashMap<>(carBody("Audi", new BigDecimal(prices.get(i % 3))));
+            body.put("fuelType", i < 8 ? "PETROL" : "DIESEL");
+            createCar(seller, body);
+        }
+        String mine = "/api/cars?sellerId=" + sellerId;
+
+        CarPage first = rest.getForObject(mine, CarPage.class);
+        assertThat(first.items()).as("20 per page by default").hasSize(20);
+        assertThat(first.page()).isZero();
+        assertThat(first.size()).isEqualTo(20);
+        assertThat(first.totalItems()).isEqualTo(23);
+        assertThat(first.totalPages()).isEqualTo(2);
+        CarPage second = rest.getForObject(mine + "&page=1", CarPage.class);
+        assertThat(second.page()).isEqualTo(1);
+        assertThat(second.items()).hasSize(3);
+
+        // Going through the pages finds every car exactly once, in order, even where cars tie
+        for (String sort : List.of("newest", "price-asc", "price-desc", "year-desc")) {
+            List<CarResponse> all = new ArrayList<>();
+            for (int page = 0; page < 5; page++) {
+                all.addAll(rest.getForObject(mine + "&sort=" + sort + "&size=5&page=" + page, CarPage.class).items());
+            }
+            assertThat(all.stream().map(CarResponse::getId)).as(sort).hasSize(23).doesNotHaveDuplicates();
+            if (sort.equals("price-asc")) {
+                assertThat(all.stream().map(CarResponse::getPrice).toList()).isSortedAccordingTo(Comparator.naturalOrder());
+            }
+        }
+
+        CarPage diesel = rest.getForObject(mine + "&fuelType=DIESEL&size=10&page=1", CarPage.class);
+        assertThat(diesel.totalItems()).as("counts only the matching cars").isEqualTo(15);
+        assertThat(diesel.totalPages()).isEqualTo(2);
+        assertThat(diesel.items()).hasSize(5).allMatch(car -> car.getFuelType() == FuelType.DIESEL);
+
+        CarPage pastTheEnd = rest.getForObject(mine + "&page=7", CarPage.class);
+        assertThat(pastTheEnd.items()).isEmpty();
+        assertThat(pastTheEnd.totalItems()).isEqualTo(23);
+
+        CarPage tooMany = rest.getForObject("/api/cars?size=500", CarPage.class);
+        assertThat(tooMany.size()).as("size is capped").isEqualTo(50);
+        assertThat(tooMany.items()).hasSizeLessThanOrEqualTo(50);
+
+        assertThat(rest.getForEntity(mine + "&page=-1", String.class).getStatusCode()).isEqualTo(BAD_REQUEST);
+        assertThat(rest.getForEntity(mine + "&size=0", String.class).getStatusCode()).isEqualTo(BAD_REQUEST);
+    }
+
+    @Test
+    void accountsFromBeforeTheAtSignRuleKeepWorking() {
+        User bob = signUp();
+        String bobsEmail = bob.username() + "@example.com";
+        String id = UUID.randomUUID().toString().substring(0, 8);
+        // Usernames could contain "@" before; one of these old usernames is even Bob's email
+        Account old = saveOldAccount("legacy-" + id + "@example.org", "legacy-" + id + "@example.com");
+        saveOldAccount(bobsEmail, "clash-" + id + "@example.com");
+
+        AccountResponse loggedIn = rest.withBasicAuth(bobsEmail, PASSWORD).getForObject("/api/accounts/me", AccountResponse.class);
+        assertThat(loggedIn.getUsername()).as("an email is looked up as an email first").isEqualTo(bob.username());
+
+        TestRestTemplate asOld = rest.withBasicAuth(old.getUsername(), PASSWORD);
+        assertThat(asOld.getForEntity("/api/accounts/me", String.class).getStatusCode())
+                .as("an old username still logs in").isEqualTo(OK);
+        String oldUrl = "/api/accounts/" + old.getId();
+        assertThat(asOld.exchange(oldUrl, PUT, new HttpEntity<>(accountBody(old.getUsername(), old.getEmail())), String.class)
+                .getStatusCode()).as("keeping the old username").isEqualTo(OK);
+        assertThat(asOld.exchange(oldUrl, PUT, new HttpEntity<>(accountBody("new-" + id + "@example.org", old.getEmail())),
+                String.class).getStatusCode()).as("picking a new one with @").isEqualTo(BAD_REQUEST);
+        assertThat(asOld.exchange(oldUrl, PUT, new HttpEntity<>(accountBody("renamed-" + id, old.getEmail())), String.class)
+                .getStatusCode()).isEqualTo(OK);
+    }
+
+    @Test
     void sellersCanAddAndRemovePhotosThatAnyoneCanSee() {
         User alice = signUp();
         createCustomer(alice);
@@ -522,7 +620,16 @@ class CarMarketApiTest extends IntegrationTest {
 
     // The ids of the cars a visitor (not logged in) finds at this address, in the order returned
     private List<String> searchIds(String url) {
-        return Arrays.stream(rest.getForObject(url, CarResponse[].class)).map(CarResponse::getId).toList();
+        return rest.getForObject(url, CarPage.class).items().stream().map(CarResponse::getId).toList();
+    }
+
+    // An account as it could be made before usernames had to be free of "@", straight in the database
+    private Account saveOldAccount(String username, String email) {
+        Account account = new Account();
+        account.setUsername(username);
+        account.setEmail(email);
+        account.setPassword(passwordEncoder.encode(PASSWORD));
+        return accountRepository.save(account);
     }
 
     private ResponseEntity<CarResponse> uploadPhotos(User user, String carId, byte[]... images) {

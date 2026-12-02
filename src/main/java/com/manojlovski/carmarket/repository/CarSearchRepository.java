@@ -8,6 +8,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.From;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Path;
@@ -21,22 +22,51 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-// Finds cars matching the filters of GET /api/cars. Every filter is optional; they are combined with AND.
+// Finds cars matching the filters of GET /api/cars, one page at a time. Every filter is optional; they are
+// combined with AND.
 @Repository
 @RequiredArgsConstructor
 public class CarSearchRepository {
 
     private final EntityManager entityManager;
 
-    public List<Car> search(CarSearchRequest search) {
+    // The cars on one page, and how many cars match in all
+    public record Result(List<Car> cars, long total) {
+    }
+
+    public Result search(CarSearchRequest search) {
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        int size = search.pageSize();
+        long offset = (long) search.getPage() * size;
+
+        // First count the matches, with the same filters. A page past the end then needs no second query.
+        CriteriaQuery<Long> countQuery = cb.createQuery(Long.class);
+        Root<Car> counted = countQuery.from(Car.class);
+        countQuery.select(cb.count(counted))
+                .where(filters(cb, counted, counted.join("customer"), priceInEur(cb, counted), search));
+        long total = entityManager.createQuery(countQuery).getSingleResult();
+        if (offset >= total) {
+            return new Result(List.of(), total);
+        }
+
         CriteriaQuery<Car> query = cb.createQuery(Car.class);
         Root<Car> car = query.from(Car.class);
         // Load each car's seller in the same query. Hibernate's fetch is also a join, which lets us filter on
         // seller fields without joining the table a second time.
         Join<Car, Customer> seller = (Join<Car, Customer>) car.<Car, Customer>fetch("customer");
         Expression<BigDecimal> priceInEur = priceInEur(cb, car);
+        query.select(car)
+                .where(filters(cb, car, seller, priceInEur, search))
+                .orderBy(sortOrder(cb, car, priceInEur, search.getSort()));
+        List<Car> cars = entityManager.createQuery(query)
+                .setFirstResult((int) offset)
+                .setMaxResults(size)
+                .getResultList();
+        return new Result(cars, total);
+    }
 
+    private static Predicate[] filters(CriteriaBuilder cb, Root<Car> car, From<Car, Customer> seller,
+                                       Expression<BigDecimal> priceInEur, CarSearchRequest search) {
         List<Predicate> filters = new ArrayList<>();
         if (StringUtils.hasText(search.getQ())) {
             String pattern = "%" + escapeLike(search.getQ().trim().toLowerCase()) + "%";
@@ -79,11 +109,7 @@ public class CarSearchRepository {
         if (StringUtils.hasText(search.getSellerId())) {
             filters.add(cb.equal(seller.get("id"), search.getSellerId()));
         }
-
-        query.select(car)
-                .where(filters.toArray(Predicate[]::new))
-                .orderBy(sortOrder(cb, car, priceInEur, search.getSort()));
-        return entityManager.createQuery(query).getResultList();
+        return filters.toArray(Predicate[]::new);
     }
 
     // The car's price in euro, so prices in euro and denar can be compared and sorted together
@@ -96,15 +122,18 @@ public class CarSearchRepository {
                 .otherwise(price);
     }
 
+    // The chosen order, then newest first, then the id. The id makes the order complete: without it, cars
+    // with the same price or year could swap places between requests and show up on two pages, or on none.
     private static List<Order> sortOrder(CriteriaBuilder cb, Root<Car> car, Expression<BigDecimal> priceInEur, String sort) {
         Order newestFirst = cb.desc(car.get("createdAt"));
+        Order byId = cb.asc(car.get("id"));
         return switch (sort == null ? "newest" : sort) {
-            case "price-asc" -> List.of(cb.asc(priceInEur), newestFirst);
-            case "price-desc" -> List.of(cb.desc(priceInEur), newestFirst);
-            case "year-desc" -> List.of(cb.desc(car.get("year")), newestFirst);
+            case "price-asc" -> List.of(cb.asc(priceInEur), newestFirst, byId);
+            case "price-desc" -> List.of(cb.desc(priceInEur), newestFirst, byId);
+            case "year-desc" -> List.of(cb.desc(car.get("year")), newestFirst, byId);
             // Cars without a mileage come last
-            case "mileage-asc" -> List.of(cb.asc(car.get("mileage")), newestFirst);
-            default -> List.of(newestFirst);
+            case "mileage-asc" -> List.of(cb.asc(car.get("mileage")), newestFirst, byId);
+            default -> List.of(newestFirst, byId);
         };
     }
 
