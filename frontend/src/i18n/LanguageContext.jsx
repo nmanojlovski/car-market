@@ -111,6 +111,10 @@ export function LanguageProvider({children}) {
             if (status === 400) {
                 return t('error.invalidInput');
             }
+            // Spring's own answer when the role is missing, without a message of ours
+            if (status === 403 && (!body?.message || body.message === 'Forbidden')) {
+                return t('error.forbidden');
+            }
             if (body && body.message) {
                 return translateWith(language, MK_API_MESSAGES, body.message);
             }

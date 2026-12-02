@@ -97,8 +97,9 @@ never change the role. The first admin is made by hand in the database, for an a
 UPDATE account SET role = 'ADMIN' WHERE username = '...';
 ```
 
-The new admin then logs out and in again (or reloads the page) to see the Admin link. To take the role away
-again, set `role = 'USER'`. Further admins are made the same way.
+The new admin then reloads the page (or logs out and in again) to see the Admin link. To take the role away
+again, set `role = 'USER'`: the server refuses that account's admin requests at once, and its admin page and
+link disappear on the next reload or admin request. Further admins are made the same way.
 
 - **Locally:** `LocalCarMarketApplication` prints the database's address when it starts, for example
   `Local database: jdbc:postgresql://localhost:54321/postgres (user postgres, no password)`. The port changes
@@ -118,7 +119,7 @@ shape as `GET /api/cars`.
 | GET | `/api/admin/accounts` | Every account: `username`, `email`, `role`, `blocked`, `customerId`, `sellerName`, `carCount` and `createdAt`. `q` matches the username, email or seller name |
 | PUT | `/api/admin/accounts/{id}/block` | Block an account (409 for an admin account, the admin's own included) |
 | PUT | `/api/admin/accounts/{id}/unblock` | Unblock an account |
-| GET | `/api/admin/cars` | Every listing, blocked sellers' ones too, as in `GET /api/cars`. `q` matches the brand, model, description or seller name |
+| GET | `/api/admin/cars` | Every listing, blocked sellers' ones too, as in `GET /api/cars`, each with `sellerBlocked` (on the admin page: "Hidden: seller blocked"). `q` matches the brand, model, description or seller name |
 | DELETE | `/api/admin/cars/{id}` | Delete anyone's listing with its photos |
 | GET | `/api/admin/stats` | `accounts`, `sellers`, `listings` and `blockedAccounts` |
 

@@ -112,16 +112,17 @@ function ListingsTab({onChange}) {
             <>
                 <ul className="admin-list">
                     {data.items.map(car => (
-                        <li key={car.id} className="admin-row">
+                        <li key={car.id} className={`admin-row ${car.sellerBlocked ? 'blocked' : ''}`}>
                             <Link className="admin-thumb" to={`/cars/${car.id}`} aria-label={`${car.brand} ${car.model}`}>
                                 {car.photoIds?.length
                                     ? <img src={photoUrl(car.photoIds[0])} alt="" loading="lazy"/>
                                     : <CarArt color={car.color}/>}
                             </Link>
                             <div className="admin-row-main">
-                                <Link className="admin-row-title" to={`/cars/${car.id}`}>
-                                    {car.year} {car.brand} {car.model}
-                                </Link>
+                                <span className="admin-row-title">
+                                    <Link to={`/cars/${car.id}`}>{car.year} {car.brand} {car.model}</Link>
+                                    {car.sellerBlocked && <span className="badge danger">{t('admin.hiddenBadge')}</span>}
+                                </span>
                                 <span className="price admin-price">{formatPrice(car.price, car.currency)}</span>
                                 <span className="admin-row-meta">
                                     <Link className="seller-link" to={`/sellers/${car.customerId}`}>{car.sellerName}</Link>

@@ -173,11 +173,13 @@ class AdminApiTest extends IntegrationTest {
                 .as("admins still see them").containsExactly(carId);
         assertThat(as(admin).getForEntity("/api/cars/" + carId, String.class).getStatusCode()).isEqualTo(OK);
         assertThat(as(admin).getForEntity("/api/customers/" + sellerId, String.class).getStatusCode()).isEqualTo(OK);
-        assertThat(as(admin).getForObject("/api/admin/cars?size=50", CarPage.class).items()).extracting(CarResponse::getId)
-                .contains(carId);
+        assertThat(as(admin).getForObject("/api/admin/cars?size=50", CarPage.class).items())
+                .filteredOn(car -> car.getId().equals(carId))
+                .singleElement().as("marked as hidden for the admin list").matches(CarResponse::isSellerBlocked);
 
         unblock(admin, marko);
         assertThat(searchIds(search)).as("back after unblocking").containsExactly(carId);
+        assertThat(as(admin).getForObject("/api/cars/" + carId, CarResponse.class).isSellerBlocked()).isFalse();
         assertThat(rest.getForEntity("/api/customers/" + sellerId, String.class).getStatusCode()).isEqualTo(OK);
     }
 

@@ -150,6 +150,7 @@ export const TRANSLATIONS = {
 
         'error.wrongLogin': 'Wrong username, email or password.',
         'error.blocked': 'This account has been blocked.',
+        'error.forbidden': "You don't have permission for this.",
         'error.invalidInput': 'Some of the values are not valid.',
         'error.generic': 'Something went wrong (HTTP {status}).',
         'error.network': 'Cannot reach the server. Is it running?',
@@ -251,6 +252,7 @@ export const TRANSLATIONS = {
         'admin.adminBadge': 'Admin',
         'admin.carCount': ({count}) => `${count} ${count === 1 ? 'car' : 'cars'}`,
         'admin.noSeller': 'No seller profile',
+        'admin.hiddenBadge': 'Hidden: seller blocked',
         'cars.noMatches': 'No cars match your search.',
         'card.photos': ({count}) => `${count} ${count === 1 ? 'photo' : 'photos'}`,
 
@@ -451,6 +453,7 @@ export const TRANSLATIONS = {
 
         'error.wrongLogin': 'Погрешно корисничко име, е-пошта или лозинка.',
         'error.blocked': 'Оваа сметка е блокирана.',
+        'error.forbidden': 'Немаш дозвола за ова.',
         'error.invalidInput': 'Некои од внесените податоци не се валидни.',
         'error.generic': 'Настана грешка (HTTP {status}).',
         'error.network': 'Серверот не е достапен. Дали е вклучен?',
@@ -552,6 +555,7 @@ export const TRANSLATIONS = {
         'admin.adminBadge': 'Админ',
         'admin.carCount': ({count}) => `Огласи: ${count}`,
         'admin.noSeller': 'Нема профил на продавач',
+        'admin.hiddenBadge': 'Скриен: продавачот е блокиран',
         'cars.noMatches': 'Нема автомобили што одговараат на пребарувањето.',
         'card.photos': ({count}) => `Фотографии: ${count}`,
 

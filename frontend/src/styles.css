@@ -1653,7 +1653,12 @@ a.seller-link:hover {
     text-decoration: none;
 }
 
-a.admin-row-title:hover {
+.admin-row-title a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.admin-row-title a:hover {
     color: var(--orange);
 }
 

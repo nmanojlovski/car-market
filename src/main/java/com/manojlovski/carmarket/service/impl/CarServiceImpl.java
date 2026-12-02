@@ -30,6 +30,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -165,11 +166,19 @@ public class CarServiceImpl implements CarService {
         return mapToCarResponses(List.of(car)).getFirst();
     }
 
-    // Looks up the photo ids of all the cars with one query, rather than one query per car
+    // Looks up the photo ids of all the cars with one query, rather than one query per car. Only admins are
+    // shown blocked sellers' cars, so only for them is it worth asking which sellers are blocked.
     private List<CarResponse> mapToCarResponses(List<Car> cars) {
         Map<String, List<String>> photoIds = photoIdsByCar(cars.stream().map(Car::getId).toList());
+        Set<String> blockedSellers = securityContext.isAdmin() && !cars.isEmpty()
+                ? Set.copyOf(accountRepository.findBlockedCustomerIds())
+                : Set.of();
         return cars.stream()
-                .map(car -> mapToCarResponse(car, photoIds.getOrDefault(car.getId(), List.of())))
+                .map(car -> {
+                    CarResponse response = mapToCarResponse(car, photoIds.getOrDefault(car.getId(), List.of()));
+                    response.setSellerBlocked(blockedSellers.contains(car.getCustomer().getId()));
+                    return response;
+                })
                 .toList();
     }
 
