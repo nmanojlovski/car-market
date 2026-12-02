@@ -43,6 +43,7 @@ export default function TopBar() {
                         <NavLink to="/cars">{t('nav.browse')}</NavLink>
                         <NavLink to="/my-cars">{t('nav.myCars')}</NavLink>
                         <NavLink to="/settings">{t('nav.settings')}</NavLink>
+                        {session.account?.role === 'ADMIN' && <NavLink to="/admin">{t('nav.admin')}</NavLink>}
                         <Link className="nav-user" to="/settings" title={t('nav.loggedInAs', {name: session.username})}>
                             <span className="avatar">{session.username.charAt(0)}</span>
                             <span className="nav-username">{session.username}</span>

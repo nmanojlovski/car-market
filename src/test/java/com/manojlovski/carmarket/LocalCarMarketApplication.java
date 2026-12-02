@@ -30,6 +30,11 @@ public class LocalCarMarketApplication {
                 .setServerConfig("synchronous_commit", "on")
                 .start();
 
+        // The port is picked anew on every run. Printed so you can connect a database tool to it, for example
+        // to make yourself an admin (see the README).
+        System.out.println("Local database: jdbc:postgresql://localhost:" + postgres.getPort()
+                + "/postgres (user postgres, no password)");
+
         System.setProperty("spring.datasource.url", postgres.getJdbcUrl("postgres", "postgres"));
         System.setProperty("spring.datasource.username", "postgres");
         System.setProperty("spring.datasource.password", "");

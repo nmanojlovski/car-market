@@ -124,6 +124,7 @@ public class AccountServiceImpl implements AccountService {
         accountResponse.setId(account.getId());
         accountResponse.setUsername(account.getUsername());
         accountResponse.setEmail(account.getEmail());
+        accountResponse.setRole(account.getRole());
 
         if (account.getCustomer() != null) {
             accountResponse.setCustomerId(account.getCustomer().getId());

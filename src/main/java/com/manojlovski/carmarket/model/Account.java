@@ -1,6 +1,7 @@
 package com.manojlovski.carmarket.model;
 
 import com.manojlovski.carmarket.model.base.BaseModel;
+import com.manojlovski.carmarket.model.enums.Role;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -25,5 +26,15 @@ public class Account extends BaseModel {
     @OneToOne
     @JoinColumn(name = "customer_id", referencedColumnName = "id")
     private Customer customer;
+
+    // USER for everyone. ADMIN is set by hand in the database; no API changes it.
+    @Column(nullable = false)
+    @Enumerated(value = EnumType.STRING)
+    private Role role = Role.USER;
+
+    // A blocked account can't log in, and its cars and seller page are hidden from everyone but admins.
+    // Nothing is deleted, so unblocking brings it all back.
+    @Column(nullable = false)
+    private boolean blocked;
 
 }

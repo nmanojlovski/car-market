@@ -43,6 +43,8 @@ public class CustomUserDetailsService implements UserDetailsService {
         userDetails.setEmail(account.getEmail());
         userDetails.setPassword(account.getPassword());
         userDetails.setCustomerId(account.getCustomer() != null ? account.getCustomer().getId() : null);
+        userDetails.setRole(account.getRole());
+        userDetails.setBlocked(account.isBlocked());
         return userDetails;
     }
 }

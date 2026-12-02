@@ -1,5 +1,5 @@
 import {createContext, useCallback, useContext, useMemo, useRef, useState} from 'react';
-import {ApiError, request} from '../api.js';
+import {ApiError, isBlockedError, request} from '../api.js';
 import {useToast} from '../components/Toast.jsx';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
 
@@ -44,8 +44,9 @@ export function SessionProvider({children}) {
         setSessionState(value);
     }, []);
 
-    // Calls the API as the logged-in user. If the saved login stops working (password changed or account
-    // deleted elsewhere), the user is logged out; the page then sends them to the login screen.
+    // Calls the API as the logged-in user. If the saved login stops working (password changed, account
+    // deleted elsewhere, or blocked by an admin), the user is logged out; the page then sends them to the
+    // login screen.
     const api = useCallback(async (method, path, body) => {
         const current = sessionRef.current;
         try {
@@ -54,7 +55,7 @@ export function SessionProvider({children}) {
             if (error instanceof ApiError && error.status === 401 && current) {
                 error.lostLogin = true;
                 setSession(null);
-                toast(tRef.current('toast.loginAgain'));
+                toast(tRef.current(isBlockedError(error) ? 'error.blocked' : 'toast.loginAgain'));
             }
             throw error;
         }

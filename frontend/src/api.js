@@ -8,6 +8,14 @@ export class ApiError extends Error {
     }
 }
 
+// What the server answers a blocked account (SecurityConfig.BLOCKED_MESSAGE). It only says so when the
+// password is right, so this is shown instead of the usual "wrong username or password".
+const BLOCKED_MESSAGE = 'This account has been blocked';
+
+export function isBlockedError(error) {
+    return error instanceof ApiError && error.status === 401 && error.body?.message === BLOCKED_MESSAGE;
+}
+
 function basicAuth({username, password}) {
     const bytes = new TextEncoder().encode(`${username}:${password}`);
     return 'Basic ' + btoa(String.fromCharCode(...bytes));

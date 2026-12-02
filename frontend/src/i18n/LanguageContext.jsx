@@ -1,5 +1,5 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
-import {ApiError} from '../api.js';
+import {ApiError, isBlockedError} from '../api.js';
 import {cityName, cityOptions, municipalityName, municipalityOptions} from '../municipalities.js';
 import {COLOR_NAMES, MK_API_MESSAGES, MK_VALIDATION_MESSAGES, TRANSLATIONS} from './translations.js';
 
@@ -106,7 +106,7 @@ export function LanguageProvider({children}) {
                 }).join('\n');
             }
             if (status === 401) {
-                return t('error.wrongLogin');
+                return t(isBlockedError(error) ? 'error.blocked' : 'error.wrongLogin');
             }
             if (status === 400) {
                 return t('error.invalidInput');

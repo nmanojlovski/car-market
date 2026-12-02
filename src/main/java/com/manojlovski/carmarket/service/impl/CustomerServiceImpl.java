@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -65,7 +66,12 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional(readOnly = true)
     public CustomerResponse findById(String id) {
-        return mapToCustomerResponse(findCustomer(id));
+        Customer customer = findCustomer(id);
+        // A blocked seller's page is hidden, as if it didn't exist, from everyone but admins
+        if (!securityContext.isAdmin() && accountRepository.existsByCustomerIdAndBlockedTrue(id)) {
+            throw new NotFoundException("Customer with the id: " + id + " not found");
+        }
+        return mapToCustomerResponse(customer);
     }
 
     @Override
@@ -83,7 +89,11 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional(readOnly = true)
     public List<CustomerResponse> listCustomers() {
-        return customerRepository.findAll().stream().map(this::mapToCustomerResponse).toList();
+        Set<String> hidden = securityContext.isAdmin() ? Set.of() : Set.copyOf(accountRepository.findBlockedCustomerIds());
+        return customerRepository.findAll().stream()
+                .filter(customer -> !hidden.contains(customer.getId()))
+                .map(this::mapToCustomerResponse)
+                .toList();
     }
 
     private Customer findCustomer(String id) {
