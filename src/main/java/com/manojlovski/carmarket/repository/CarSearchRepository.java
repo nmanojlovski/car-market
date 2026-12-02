@@ -1,10 +1,12 @@
 package com.manojlovski.carmarket.repository;
 
 import com.manojlovski.carmarket.dto.request.CarSearchRequest;
+import com.manojlovski.carmarket.model.Account;
 import com.manojlovski.carmarket.model.Car;
 import com.manojlovski.carmarket.model.Customer;
 import com.manojlovski.carmarket.model.enums.Currency;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.AbstractQuery;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
@@ -14,6 +16,7 @@ import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
@@ -34,7 +37,20 @@ public class CarSearchRepository {
     public record Result(List<Car> cars, long total) {
     }
 
-    public Result search(CarSearchRequest search) {
+    // Who the search is for. The public search leaves out the cars of blocked sellers, unless an admin is
+    // looking. The admin list shows every car, and its search text also matches the seller's name.
+    public record Options(boolean includeBlockedSellers, boolean matchSellerName) {
+
+        public static Options publicSearch(boolean viewerIsAdmin) {
+            return new Options(viewerIsAdmin, false);
+        }
+
+        public static Options adminList() {
+            return new Options(true, true);
+        }
+    }
+
+    public Result search(CarSearchRequest search, Options options) {
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         int size = search.pageSize();
         long offset = (long) search.getPage() * size;
@@ -43,7 +59,7 @@ public class CarSearchRepository {
         CriteriaQuery<Long> countQuery = cb.createQuery(Long.class);
         Root<Car> counted = countQuery.from(Car.class);
         countQuery.select(cb.count(counted))
-                .where(filters(cb, counted, counted.join("customer"), priceInEur(cb, counted), search));
+                .where(filters(cb, countQuery, counted, counted.join("customer"), priceInEur(cb, counted), search, options));
         long total = entityManager.createQuery(countQuery).getSingleResult();
         if (offset >= total) {
             return new Result(List.of(), total);
@@ -56,7 +72,7 @@ public class CarSearchRepository {
         Join<Car, Customer> seller = (Join<Car, Customer>) car.<Car, Customer>fetch("customer");
         Expression<BigDecimal> priceInEur = priceInEur(cb, car);
         query.select(car)
-                .where(filters(cb, car, seller, priceInEur, search))
+                .where(filters(cb, query, car, seller, priceInEur, search, options))
                 .orderBy(sortOrder(cb, car, priceInEur, search.getSort()));
         List<Car> cars = entityManager.createQuery(query)
                 .setFirstResult((int) offset)
@@ -65,15 +81,28 @@ public class CarSearchRepository {
         return new Result(cars, total);
     }
 
-    private static Predicate[] filters(CriteriaBuilder cb, Root<Car> car, From<Car, Customer> seller,
-                                       Expression<BigDecimal> priceInEur, CarSearchRequest search) {
+    private static Predicate[] filters(CriteriaBuilder cb, AbstractQuery<?> query, Root<Car> car,
+                                       From<Car, Customer> seller, Expression<BigDecimal> priceInEur,
+                                       CarSearchRequest search, Options options) {
         List<Predicate> filters = new ArrayList<>();
+        if (!options.includeBlockedSellers()) {
+            // No account owning this seller profile is blocked
+            Subquery<Integer> blockedOwner = query.subquery(Integer.class);
+            Root<Account> account = blockedOwner.from(Account.class);
+            blockedOwner.select(cb.literal(1))
+                    .where(cb.equal(account.get("customer"), seller), cb.isTrue(account.get("blocked")));
+            filters.add(cb.not(cb.exists(blockedOwner)));
+        }
         if (StringUtils.hasText(search.getQ())) {
             String pattern = "%" + escapeLike(search.getQ().trim().toLowerCase()) + "%";
-            filters.add(cb.or(
+            List<Predicate> matches = new ArrayList<>(List.of(
                     cb.like(cb.lower(car.get("brand")), pattern, '\\'),
                     cb.like(cb.lower(car.get("model")), pattern, '\\'),
                     cb.like(cb.lower(car.get("description")), pattern, '\\')));
+            if (options.matchSellerName()) {
+                matches.add(cb.like(cb.lower(seller.get("name")), pattern, '\\'));
+            }
+            filters.add(cb.or(matches.toArray(Predicate[]::new)));
         }
         if (StringUtils.hasText(search.getBrand())) {
             filters.add(cb.equal(car.get("brand"), search.getBrand()));
@@ -138,7 +167,7 @@ public class CarSearchRepository {
     }
 
     // So that % and _ typed in the search box are matched literally
-    private static String escapeLike(String text) {
+    public static String escapeLike(String text) {
         return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

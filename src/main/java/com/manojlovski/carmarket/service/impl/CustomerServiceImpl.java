@@ -8,15 +8,19 @@ import com.manojlovski.carmarket.dto.request.CustomerRequest;
 import com.manojlovski.carmarket.dto.response.CustomerResponse;
 import com.manojlovski.carmarket.model.Account;
 import com.manojlovski.carmarket.model.Customer;
-import com.manojlovski.carmarket.model.base.BaseModel;
 import com.manojlovski.carmarket.repository.AccountRepository;
+import com.manojlovski.carmarket.repository.CarRepository;
 import com.manojlovski.carmarket.repository.CustomerRepository;
 import com.manojlovski.carmarket.service.CustomerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -24,6 +28,7 @@ public class CustomerServiceImpl implements CustomerService {
 
     private final CustomerRepository customerRepository;
     private final AccountRepository accountRepository;
+    private final CarRepository carRepository;
     private final SecurityContext securityContext;
 
     @Override
@@ -65,7 +70,12 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional(readOnly = true)
     public CustomerResponse findById(String id) {
-        return mapToCustomerResponse(findCustomer(id));
+        Customer customer = findCustomer(id);
+        // A blocked seller's page is hidden, as if it didn't exist, from everyone but admins
+        if (!securityContext.isAdmin() && accountRepository.existsByCustomerIdAndBlockedTrue(id)) {
+            throw new NotFoundException("Customer with the id: " + id + " not found");
+        }
+        return mapToCustomerResponse(customer);
     }
 
     @Override
@@ -83,7 +93,10 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional(readOnly = true)
     public List<CustomerResponse> listCustomers() {
-        return customerRepository.findAll().stream().map(this::mapToCustomerResponse).toList();
+        Set<String> hidden = securityContext.isAdmin() ? Set.of() : Set.copyOf(accountRepository.findBlockedCustomerIds());
+        return mapToCustomerResponses(customerRepository.findAll().stream()
+                .filter(customer -> !hidden.contains(customer.getId()))
+                .toList());
     }
 
     private Customer findCustomer(String id) {
@@ -106,6 +119,23 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     private CustomerResponse mapToCustomerResponse(Customer customer) {
+        return mapToCustomerResponses(List.of(customer)).getFirst();
+    }
+
+    // Looks up the car ids of all the sellers with one query, rather than loading each seller's cars
+    private List<CustomerResponse> mapToCustomerResponses(List<Customer> customers) {
+        Map<String, List<String>> carIds = new HashMap<>();
+        if (!customers.isEmpty()) {
+            for (CarRepository.CarRef car : carRepository.findRefsByCustomerIds(customers.stream().map(Customer::getId).toList())) {
+                carIds.computeIfAbsent(car.getCustomerId(), customerId -> new ArrayList<>()).add(car.getId());
+            }
+        }
+        return customers.stream()
+                .map(customer -> mapToCustomerResponse(customer, carIds.getOrDefault(customer.getId(), List.of())))
+                .toList();
+    }
+
+    private CustomerResponse mapToCustomerResponse(Customer customer, List<String> carIds) {
         CustomerResponse customerResponse = new CustomerResponse();
         customerResponse.setId(customer.getId());
         customerResponse.setName(customer.getName());
@@ -113,9 +143,7 @@ public class CustomerServiceImpl implements CustomerService {
         customerResponse.setPhone(customer.getPhone());
         customerResponse.setSellerType(customer.getSellerType());
 
-        if (customer.getCars() != null) {
-            customerResponse.setCarIds(customer.getCars().stream().map(BaseModel::getId).toList());
-        }
+        customerResponse.setCarIds(carIds);
 
         customerResponse.setCreatedAt(customer.getCreatedAt());
         customerResponse.setUpdatedAt(customer.getUpdatedAt());

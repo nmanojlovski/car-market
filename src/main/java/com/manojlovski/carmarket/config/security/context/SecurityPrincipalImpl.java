@@ -1,6 +1,8 @@
 package com.manojlovski.carmarket.config.security.context;
 
 import com.manojlovski.carmarket.config.security.user.CustomUserDetails;
+import com.manojlovski.carmarket.model.enums.Role;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +18,13 @@ public class SecurityPrincipalImpl implements SecurityContext{
                 userDetails.getUsername(),
                 userDetails.getCustomerId()
         );
+    }
+
+    @Override
+    public boolean isAdmin() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> Role.ADMIN.authority().equals(authority.getAuthority()));
     }
 
 }

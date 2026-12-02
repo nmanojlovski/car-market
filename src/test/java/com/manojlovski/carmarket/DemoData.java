@@ -36,7 +36,7 @@ import static com.manojlovski.carmarket.model.enums.Transmission.MANUAL;
  * <p>
  * Only runs with the "local" profile, which LocalCarMarketApplication turns on; tests never see this data.
  * A demo seller is only added when its username and email are free, so your own accounts are never touched.
- * On later runs, missing demo cars are added again and demo cars without details get them filled in.
+ * On later runs, demo cars that still exist get any missing details filled in; ones you deleted stay deleted.
  * <p>
  * You can log in as either demo seller ("redline" or "daniel") with {@link #DEMO_PASSWORD}.
  */
@@ -89,6 +89,7 @@ public class DemoData implements ApplicationRunner {
         String email = username + "@example.com";
         Optional<Account> existing = accountRepository.findByUsername(username);
         Customer customer;
+        boolean newSeller = existing.isEmpty();
         if (existing.isPresent()) {
             // Added on an earlier run. Only touch it if it really is our demo seller.
             customer = existing.get().getCustomer();
@@ -110,6 +111,10 @@ public class DemoData implements ApplicationRunner {
             Optional<Car> listed = currentCars.stream()
                     .filter(car -> car.getBrand().equals(demoCar.brand()) && car.getModel().equals(demoCar.model()))
                     .findFirst();
+            if (listed.isEmpty() && !newSeller) {
+                // Deleted by its seller or an admin: don't bring it back (it would come back without photos)
+                continue;
+            }
             if (listed.isEmpty()) {
                 Car car = new Car();
                 car.setCustomer(customer);

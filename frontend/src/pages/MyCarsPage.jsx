@@ -28,8 +28,8 @@ export default function MyCarsPage() {
             return {hasProfile: false, cars: [], totalItems: 0, totalPages: 0};
         }
         const result = await api('GET', `/api/cars?sellerId=${encodeURIComponent(account.customerId)}&page=${page - 1}`);
-        return {hasProfile: true, cars: result.items, page: result.page, totalItems: result.totalItems,
-            totalPages: result.totalPages};
+        return {hasProfile: true, customerId: account.customerId, cars: result.items, page: result.page,
+            totalItems: result.totalItems, totalPages: result.totalPages};
     }, [page]);
     useStayWithinPages(data?.hasProfile ? data : null, page, setPage);
 
@@ -47,12 +47,16 @@ export default function MyCarsPage() {
             setEditing(null);
             return;
         }
-        // The car may be on another page of the list; then fetch it on its own
+        // The car may be on another page of the list; then fetch it on its own, and open it only if it's yours
         const car = data.cars.find(candidate => candidate.id === editId);
         if (car) {
             setEditing(car);
         } else {
-            api('GET', `/api/cars/${editId}`).then(setEditing, () => {
+            api('GET', `/api/cars/${editId}`).then(found => {
+                if (found.customerId === data.customerId) {
+                    setEditing(found);
+                }
+            }, () => {
             });
         }
     }, [editId, listNew, data, setSearchParams, api]);

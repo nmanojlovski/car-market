@@ -16,6 +16,10 @@ public interface CarPhotoRepository extends JpaRepository<CarPhoto, String> {
 
     long countByCarId(String carId);
 
+    // Which of these photos belong to the car, without loading the images
+    @Query("select p.id from CarPhoto p where p.car.id = :carId and p.id in :photoIds")
+    List<String> findIdsOfCar(@Param("carId") String carId, @Param("photoIds") Collection<String> photoIds);
+
     @Query("select coalesce(max(p.sortOrder), 0) from CarPhoto p where p.car.id = :carId")
     int findLastSortOrder(@Param("carId") String carId);
 

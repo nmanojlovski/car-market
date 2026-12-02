@@ -26,6 +26,9 @@ export default function TopBar() {
     const {t} = useLanguage();
     const toast = useToast();
 
+    // The account's username, even when the user logged in with their email
+    const shownName = session?.account?.username ?? session?.username ?? '';
+
     function handleLogout() {
         logout();
         toast(t('toast.loggedOut'));
@@ -43,9 +46,10 @@ export default function TopBar() {
                         <NavLink to="/cars">{t('nav.browse')}</NavLink>
                         <NavLink to="/my-cars">{t('nav.myCars')}</NavLink>
                         <NavLink to="/settings">{t('nav.settings')}</NavLink>
-                        <Link className="nav-user" to="/settings" title={t('nav.loggedInAs', {name: session.username})}>
-                            <span className="avatar">{session.username.charAt(0)}</span>
-                            <span className="nav-username">{session.username}</span>
+                        {session.account?.role === 'ADMIN' && <NavLink to="/admin">{t('nav.admin')}</NavLink>}
+                        <Link className="nav-user" to="/settings" title={t('nav.loggedInAs', {name: shownName})}>
+                            <span className="avatar">{shownName.charAt(0)}</span>
+                            <span className="nav-username">{shownName}</span>
                         </Link>
                         <button type="button" className="link-button" onClick={handleLogout}>{t('nav.logout')}</button>
                     </>

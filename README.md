@@ -38,7 +38,8 @@ On Windows, use `mvnw.cmd` instead of `./mvnw`.
 
 ## Web page (React)
 
-The page covers everything the API does: sign up and log in (with your username or email; you then land on
+The page covers everything the API does (admins also get an admin page, see [Admin](#admin)): sign up and
+log in (with your username or email; you then land on
 the home page, the same one visitors see), browse all cars with their sellers, open a seller's own page
 (by clicking their name) with their public details and every car they sell, list, edit
 and delete your cars, and, on one "Profile settings" page, edit the seller details buyers see, change your
@@ -71,6 +72,58 @@ git). Add `-Dskip.npm -Dskip.installnodenpm` to skip that when you only change J
 While working on the page, run the backend as above and, in `frontend/`, run `npm run dev` (needs Node.js
 installed). Then open http://localhost:5173: changes show up instantly, and API calls go to the backend on
 port 8080. If you run the app from IntelliJ, run a Maven build once first so the page exists.
+
+## Admin
+
+Admins can remove anyone's listing and block users who misuse the site. They get an **Admin** link in the top
+bar, which opens a page with the numbers of accounts, sellers, listings and blocked accounts, and two lists,
+each with a search box and page numbers:
+
+- **Listings:** every car, blocked sellers' ones too, with a button to delete it with its photos.
+- **Users:** every account, with buttons to block or unblock it. Admin accounts can't be blocked, so they
+  have no buttons.
+
+A blocked account can't log in; the page tells it "This account has been blocked". Its cars and seller page
+disappear for everyone except admins: they are missing from the search, and their pages answer 404. Nothing is
+deleted, so unblocking brings everything back. Every admin action is logged at `info` level with the admin's
+username, for example `admin nikola blocked account ab12... (marko)`.
+
+### Making the first admin
+
+No part of the API can make someone an admin: signing up always creates a normal user, and account updates
+never change the role. The first admin is made by hand in the database, for an account that already exists:
+
+```sql
+UPDATE account SET role = 'ADMIN' WHERE username = '...';
+```
+
+The new admin then reloads the page (or logs out and in again) to see the Admin link. To take the role away
+again, set `role = 'USER'`: the server refuses that account's admin requests at once, and its admin page and
+link disappear on the next reload or admin request. Further admins are made the same way.
+
+- **Locally:** `LocalCarMarketApplication` prints the database's address when it starts, for example
+  `Local database: jdbc:postgresql://localhost:54321/postgres (user postgres, no password)`. The port changes
+  on every run. Connect to it with any PostgreSQL tool (IntelliJ's Database window, DBeaver or `psql`) while
+  the app is running, and run the `UPDATE` there.
+- **In production on Neon:** open the project in the Neon console, go to **SQL Editor**, pick the app's
+  database and branch, and run the `UPDATE` there.
+
+### Admin API
+
+All under `/api/admin/`, for admins only: 401 when not logged in, 403 for everyone else. The lists take `q`,
+`page` (from 0) and `size` (20 by default, at most 50), newest first, and answer with one page in the same
+shape as `GET /api/cars`.
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/api/admin/accounts` | Every account: `username`, `email`, `role`, `blocked`, `customerId`, `sellerName`, `carCount` and `createdAt`. `q` matches the username, email or seller name |
+| PUT | `/api/admin/accounts/{id}/block` | Block an account (409 for an admin account, the admin's own included) |
+| PUT | `/api/admin/accounts/{id}/unblock` | Unblock an account |
+| GET | `/api/admin/cars` | Every listing, blocked sellers' ones too, as in `GET /api/cars`, each with `sellerBlocked` (on the admin page: "Hidden: seller blocked"). `q` matches the brand, model, description or seller name |
+| DELETE | `/api/admin/cars/{id}` | Delete anyone's listing with its photos |
+| GET | `/api/admin/stats` | `accounts`, `sellers`, `listings` and `blockedAccounts` |
+
+`GET /api/accounts/me` includes the account's `role` (`USER` or `ADMIN`).
 
 ## API
 

@@ -1,5 +1,6 @@
 import {Navigate, Route, Routes} from 'react-router-dom';
 import TopBar from './components/TopBar.jsx';
+import AdminPage from './pages/AdminPage.jsx';
 import CarDetailsPage from './pages/CarDetailsPage.jsx';
 import CarsPage from './pages/CarsPage.jsx';
 import HomePage from './pages/HomePage.jsx';
@@ -15,6 +16,13 @@ import {useSession} from './session/SessionContext.jsx';
 function RequireLogin({children}) {
     const {session} = useSession();
     return session ? children : <Navigate to="/login" replace/>;
+}
+
+// The admin page exists only for admins; everyone else gets the usual "not found", as for any unknown address.
+// The API checks the role on every admin request as well, so this only decides what the page shows.
+function RequireAdmin({children}) {
+    const {session} = useSession();
+    return session?.account?.role === 'ADMIN' ? children : <NotFoundPage/>;
 }
 
 // Logged-in users have no business on the login and sign-up screens
@@ -37,6 +45,7 @@ export default function App() {
                     <Route path="/sellers/:id" element={<SellerPage/>}/>
                     <Route path="/my-cars" element={<RequireLogin><MyCarsPage/></RequireLogin>}/>
                     <Route path="/settings/:section?" element={<RequireLogin><SettingsPage/></RequireLogin>}/>
+                    <Route path="/admin/:tab?" element={<RequireAdmin><AdminPage/></RequireAdmin>}/>
                     {/* The old Profile and Account pages are now parts of the settings page */}
                     <Route path="/profile" element={<Navigate to="/settings" replace/>}/>
                     <Route path="/account" element={<Navigate to="/settings/login" replace/>}/>

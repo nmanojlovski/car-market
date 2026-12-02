@@ -54,6 +54,10 @@ public class CarResponse {
 
     private SellerType sellerType;
 
+    // Whether the seller is blocked, so the car is hidden from everyone but admins. Only admins ever see
+    // such cars, so for everyone else this is always false.
+    private boolean sellerBlocked;
+
     private Instant createdAt;
 
     private Instant updatedAt;

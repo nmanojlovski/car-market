@@ -10,6 +10,7 @@ import com.manojlovski.carmarket.dto.response.CarResponse;
 import com.manojlovski.carmarket.dto.response.PageResponse;
 import com.manojlovski.carmarket.model.Car;
 import com.manojlovski.carmarket.model.Customer;
+import com.manojlovski.carmarket.repository.AccountRepository;
 import com.manojlovski.carmarket.repository.CarPhotoRepository;
 import com.manojlovski.carmarket.repository.CarRepository;
 import com.manojlovski.carmarket.repository.CarSearchRepository;
@@ -29,6 +30,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -40,11 +42,18 @@ public class CarServiceImpl implements CarService {
     private final CarPhotoService carPhotoService;
     private final SecurityContext securityContext;
     private final CustomerRepository customerRepository;
+    private final AccountRepository accountRepository;
 
     @Override
     @Transactional(readOnly = true)
     public PageResponse<CarResponse> search(CarSearchRequest search) {
-        CarSearchRepository.Result result = carSearchRepository.search(search);
+        return search(search, CarSearchRepository.Options.publicSearch(securityContext.isAdmin()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<CarResponse> search(CarSearchRequest search, CarSearchRepository.Options options) {
+        CarSearchRepository.Result result = carSearchRepository.search(search, options);
         return PageResponse.of(mapToCarResponses(result.cars()), search.getPage(), search.pageSize(), result.total());
     }
 
@@ -58,7 +67,7 @@ public class CarServiceImpl implements CarService {
         Customer customer = customerRepository.findById(customerId).orElseThrow(
                 () -> new NotFoundException("Customer with the id: " + customerId + " not found")
         );
-        if (photos == null || photos.isEmpty()) {
+        if (photos == null || photos.stream().allMatch(MultipartFile::isEmpty)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, CarPhotoServiceImpl.NEEDS_A_PHOTO);
         }
 
@@ -76,7 +85,12 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional(readOnly = true)
     public CarResponse findById(String id) {
-        return mapToCarResponse(findCar(id));
+        Car car = findCar(id);
+        // A blocked seller's cars are hidden, as if they didn't exist, from everyone but admins
+        if (!securityContext.isAdmin() && accountRepository.existsByCustomerIdAndBlockedTrue(car.getCustomer().getId())) {
+            throw notFound(id);
+        }
+        return mapToCarResponse(car);
     }
 
     @Transactional
@@ -89,7 +103,8 @@ public class CarServiceImpl implements CarService {
     @Override
     public CarResponse updateCar(String id, CarRequest carRequest, List<String> removePhotoIds,
                                  List<MultipartFile> newPhotos) {
-        Car car = findCar(id);
+        // Locked like a photo upload, so this and a photo change on the same car can't both pass the photo count
+        Car car = carRepository.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
         requireOwnCar(car);
 
         applyRequest(car, carRequest);
@@ -108,13 +123,22 @@ public class CarServiceImpl implements CarService {
     public void deleteById(String id) {
         Car car = findCar(id);
         requireOwnCar(car);
+        delete(car);
+    }
+
+    // The database deletes the car's photos along with it (ON DELETE CASCADE on car_photo)
+    @Transactional
+    @Override
+    public void delete(Car car) {
         carRepository.delete(car);
     }
 
     private Car findCar(String id) {
-        return carRepository.findById(id).orElseThrow(
-                () -> new NotFoundException("Car with the id: " + id + " not found")
-        );
+        return carRepository.findById(id).orElseThrow(() -> notFound(id));
+    }
+
+    private static NotFoundException notFound(String id) {
+        return new NotFoundException("Car with the id: " + id + " not found");
     }
 
     private void applyRequest(Car car, CarRequest carRequest) {
@@ -143,11 +167,19 @@ public class CarServiceImpl implements CarService {
         return mapToCarResponses(List.of(car)).getFirst();
     }
 
-    // Looks up the photo ids of all the cars with one query, rather than one query per car
+    // Looks up the photo ids of all the cars with one query, rather than one query per car. Only admins are
+    // shown blocked sellers' cars, so only for them is it worth asking which sellers are blocked.
     private List<CarResponse> mapToCarResponses(List<Car> cars) {
         Map<String, List<String>> photoIds = photoIdsByCar(cars.stream().map(Car::getId).toList());
+        Set<String> blockedSellers = securityContext.isAdmin() && !cars.isEmpty()
+                ? Set.copyOf(accountRepository.findBlockedCustomerIds())
+                : Set.of();
         return cars.stream()
-                .map(car -> mapToCarResponse(car, photoIds.getOrDefault(car.getId(), List.of())))
+                .map(car -> {
+                    CarResponse response = mapToCarResponse(car, photoIds.getOrDefault(car.getId(), List.of()));
+                    response.setSellerBlocked(blockedSellers.contains(car.getCustomer().getId()));
+                    return response;
+                })
                 .toList();
     }
 

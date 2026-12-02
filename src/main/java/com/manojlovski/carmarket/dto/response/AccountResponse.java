@@ -1,5 +1,6 @@
 package com.manojlovski.carmarket.dto.response;
 
+import com.manojlovski.carmarket.model.enums.Role;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -16,6 +17,8 @@ public class AccountResponse {
     private String email;
 
     private String customerId;
+
+    private Role role;
 
     private Instant createdAt;
 

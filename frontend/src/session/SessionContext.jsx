@@ -1,5 +1,5 @@
-import {createContext, useCallback, useContext, useMemo, useRef, useState} from 'react';
-import {ApiError, request} from '../api.js';
+import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
+import {ApiError, isBlockedError, request} from '../api.js';
 import {useToast} from '../components/Toast.jsx';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
 
@@ -44,8 +44,10 @@ export function SessionProvider({children}) {
         setSessionState(value);
     }, []);
 
-    // Calls the API as the logged-in user. If the saved login stops working (password changed or account
-    // deleted elsewhere), the user is logged out; the page then sends them to the login screen.
+    // Calls the API as the logged-in user. If the saved login stops working (password changed, account
+    // deleted elsewhere, or blocked by an admin), the user is logged out; the page then sends them to the
+    // login screen. An admin request refused with 403 means the admin role was taken away since logging in:
+    // the account is fetched again, so the admin page and its link go away.
     const api = useCallback(async (method, path, body) => {
         const current = sessionRef.current;
         try {
@@ -54,17 +56,27 @@ export function SessionProvider({children}) {
             if (error instanceof ApiError && error.status === 401 && current) {
                 error.lostLogin = true;
                 setSession(null);
-                toast(tRef.current('toast.loginAgain'));
+                toast(tRef.current(isBlockedError(error) ? 'error.blocked' : 'toast.loginAgain'));
+            }
+            if (error instanceof ApiError && error.status === 403 && path.startsWith('/api/admin/') && current) {
+                request('GET', '/api/accounts/me', undefined, current).then(account => {
+                    const now = sessionRef.current;
+                    if (now && now.username === current.username && now.password === current.password) {
+                        setSession({...now, account});
+                    }
+                }, () => {
+                });
             }
             throw error;
         }
     }, [setSession, toast]);
 
-    // login is the username or the email. The session keeps the username either way, since that is what
-    // the page shows, and the server accepts it just the same.
+    // login is the username or the email, kept exactly as typed for the requests that follow: swapping an email
+    // for the username could point an old username that looks like an email at someone else's account. The page
+    // shows the username from session.account.
     const login = useCallback(async (login, password) => {
         const account = await request('GET', '/api/accounts/me', undefined, {username: login, password});
-        setSession({username: account.username, password, account});
+        setSession({username: login, password, account});
         return account;
     }, [setSession]);
 
@@ -78,6 +90,15 @@ export function SessionProvider({children}) {
         }
         return account;
     }, [api, setSession]);
+
+    // The account is kept from when the user logged in. Fetch it again when the page loads, so a role given
+    // or taken away in the meantime (see the README's "Admin" section) shows after a reload.
+    useEffect(() => {
+        if (sessionRef.current) {
+            refreshAccount().catch(() => {
+            });
+        }
+    }, [refreshAccount]);
 
     const value = useMemo(
         () => ({session, setSession, api, login, logout, refreshAccount}),

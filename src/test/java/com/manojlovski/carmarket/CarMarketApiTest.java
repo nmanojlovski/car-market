@@ -10,20 +10,13 @@ import com.manojlovski.carmarket.model.enums.FuelType;
 import com.manojlovski.carmarket.model.enums.Municipality;
 import com.manojlovski.carmarket.model.enums.SellerType;
 import com.manojlovski.carmarket.model.enums.Transmission;
-import com.manojlovski.carmarket.repository.AccountRepository;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -50,26 +43,6 @@ import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 import static org.springframework.http.HttpStatus.UNSUPPORTED_MEDIA_TYPE;
 
 class CarMarketApiTest extends IntegrationTest {
-
-    private static final String PASSWORD = "correct-horse";
-
-    private record User(String username, String accountId) {
-    }
-
-    // One page of GET /api/cars
-    private record CarPage(List<CarResponse> items, int page, int size, long totalItems, int totalPages) {
-    }
-
-    @Autowired
-    private AccountRepository accountRepository;
-
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-
-    // The first bytes of a JPEG and a PNG file, which is all the server checks
-    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F'};
-    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 13};
-    private static final byte[] WEBP = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P'};
 
     @Test
     void visitorsCanBrowseButNotChangeAnything() {
@@ -160,6 +133,9 @@ class CarMarketApiTest extends IntegrationTest {
         assertThat(rest.postForEntity("/api/accounts",
                 accountBody("new-" + alice.username(), alice.username() + "@example.com"), String.class)
                 .getStatusCode()).isEqualTo(CONFLICT);
+        assertThat(rest.postForEntity("/api/accounts",
+                accountBody("other-" + alice.username(), alice.username().toUpperCase() + "@EXAMPLE.COM"), String.class)
+                .getStatusCode()).as("the same email in other letters").isEqualTo(CONFLICT);
     }
 
     @Test
@@ -469,6 +445,8 @@ class CarMarketApiTest extends IntegrationTest {
         createCustomer(alice);
 
         assertThat(postCar(alice, carBody("Audi", new BigDecimal("9000.00")))).as("no photo").isEqualTo(BAD_REQUEST);
+        assertThat(postCar(alice, carBody("Audi", new BigDecimal("9000.00")), new byte[0]))
+                .as("an empty file field").isEqualTo(BAD_REQUEST);
         assertThat(send(alice, POST, "/api/cars", carBody("Audi", new BigDecimal("9000.00"))))
                 .as("details only, as JSON").isEqualTo(UNSUPPORTED_MEDIA_TYPE);
 
@@ -536,123 +514,5 @@ class CarMarketApiTest extends IntegrationTest {
                 .isEqualTo(NOT_FOUND);
         assertThat(as(bob).getForEntity("/api/cars/" + carId, String.class).getStatusCode()).isEqualTo(NOT_FOUND);
         assertThat(as(alice).getForEntity("/api/accounts/me", String.class).getStatusCode()).isEqualTo(UNAUTHORIZED);
-    }
-
-    private User signUp() {
-        String username = "user-" + UUID.randomUUID().toString().substring(0, 8);
-        ResponseEntity<AccountResponse> response = rest.postForEntity("/api/accounts",
-                accountBody(username, username + "@example.com"), AccountResponse.class);
-        assertThat(response.getStatusCode()).isEqualTo(CREATED);
-        return new User(username, response.getBody().getId());
-    }
-
-    private String createCustomer(User user) {
-        ResponseEntity<CustomerResponse> response = as(user).postForEntity("/api/customers",
-                customerBody("Seller " + user.username()), CustomerResponse.class);
-        assertThat(response.getStatusCode()).isEqualTo(CREATED);
-        return response.getBody().getId();
-    }
-
-    private String createCar(User user, BigDecimal price) {
-        return createCar(user, carBody("Audi", price));
-    }
-
-    // Lists a car with one photo and returns its id
-    private String createCar(User user, Map<String, Object> body) {
-        ResponseEntity<CarResponse> response = as(user).postForEntity("/api/cars", carForm(body, JPEG), CarResponse.class);
-        assertThat(response.getStatusCode()).isEqualTo(CREATED);
-        return response.getBody().getId();
-    }
-
-    private HttpStatusCode postCar(User user, Map<String, Object> body, byte[]... images) {
-        return as(user).postForEntity("/api/cars", carForm(body, images), String.class).getStatusCode();
-    }
-
-    private HttpStatusCode putCar(User user, String carUrl, Map<String, Object> body, List<String> removePhotoIds,
-                                  byte[]... images) {
-        HttpEntity<MultiValueMap<String, Object>> form = carForm(body, images);
-        removePhotoIds.forEach(photoId -> form.getBody().add("removePhotoIds", photoId));
-        return as(user).exchange(carUrl, PUT, form, String.class).getStatusCode();
-    }
-
-    // The car's details as JSON in the part "car" and its photos in parts named "files", as the web page sends them
-    private static HttpEntity<MultiValueMap<String, Object>> carForm(Map<String, Object> car, byte[]... images) {
-        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-        HttpHeaders jsonPart = new HttpHeaders();
-        jsonPart.setContentType(MediaType.APPLICATION_JSON);
-        body.add("car", new HttpEntity<>(car, jsonPart));
-        addFiles(body, images);
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        return new HttpEntity<>(body, headers);
-    }
-
-    private HttpStatusCode send(User user, HttpMethod method, String url, Object body) {
-        return as(user).exchange(url, method, new HttpEntity<>(body), String.class).getStatusCode();
-    }
-
-    private TestRestTemplate as(User user) {
-        return rest.withBasicAuth(user.username(), PASSWORD);
-    }
-
-    private static Map<String, Object> accountBody(String username, String email) {
-        return Map.of("username", username, "email", email, "password", PASSWORD);
-    }
-
-    private static Map<String, Object> customerBody(String name) {
-        return Map.of("name", name, "sellerType", "INDIVIDUAL");
-    }
-
-    private static Map<String, Object> carBody(String brand, BigDecimal price) {
-        return Map.of("brand", brand, "model", "A4", "color", "Black", "year", 2019, "price", price, "currency", "EUR",
-                "mileage", 120_000, "fuelType", "DIESEL", "transmission", "MANUAL", "municipality", "CENTAR");
-    }
-
-    private static Map<String, Object> searchCar(String brand, String model, int year, String price, String currency,
-                                                 int mileage, String fuelType, String transmission, String description,
-                                                 String municipality) {
-        Map<String, Object> body = new HashMap<>(Map.of("brand", brand, "model", model, "color", "Blue", "year", year,
-                "price", new BigDecimal(price), "currency", currency, "mileage", mileage, "fuelType", fuelType,
-                "transmission", transmission, "municipality", municipality));
-        body.put("description", description);
-        return body;
-    }
-
-    // The ids of the cars a visitor (not logged in) finds at this address, in the order returned
-    private List<String> searchIds(String url) {
-        return rest.getForObject(url, CarPage.class).items().stream().map(CarResponse::getId).toList();
-    }
-
-    // An account as it could be made before usernames had to be free of "@", straight in the database
-    private Account saveOldAccount(String username, String email) {
-        Account account = new Account();
-        account.setUsername(username);
-        account.setEmail(email);
-        account.setPassword(passwordEncoder.encode(PASSWORD));
-        return accountRepository.save(account);
-    }
-
-    private ResponseEntity<CarResponse> uploadPhotos(User user, String carId, byte[]... images) {
-        return postPhotos(as(user), carId, images);
-    }
-
-    private static ResponseEntity<CarResponse> postPhotos(TestRestTemplate template, String carId, byte[]... images) {
-        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-        addFiles(body, images);
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        return template.postForEntity("/api/cars/" + carId + "/photos", new HttpEntity<>(body, headers), CarResponse.class);
-    }
-
-    private static void addFiles(MultiValueMap<String, Object> body, byte[]... images) {
-        for (int i = 0; i < images.length; i++) {
-            String filename = "photo-" + i;
-            body.add("files", new ByteArrayResource(images[i]) {
-                @Override
-                public String getFilename() {
-                    return filename;
-                }
-            });
-        }
     }
 }
