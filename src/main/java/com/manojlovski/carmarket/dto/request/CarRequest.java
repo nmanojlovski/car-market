@@ -1,6 +1,9 @@
 package com.manojlovski.carmarket.dto.request;
 
 import com.manojlovski.carmarket.model.enums.Currency;
+import com.manojlovski.carmarket.model.enums.FuelType;
+import com.manojlovski.carmarket.model.enums.Municipality;
+import com.manojlovski.carmarket.model.enums.Transmission;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -41,4 +44,33 @@ public class CarRequest {
 
     @NotNull
     private Currency currency;
+
+    // Kilometres driven
+    @NotNull
+    @Min(0)
+    @Max(2_000_000)
+    private Integer mileage;
+
+    @NotNull
+    private FuelType fuelType;
+
+    @NotNull
+    private Transmission transmission;
+
+    // Engine size in cm³; optional
+    @Min(50)
+    @Max(10_000)
+    private Integer engineSize;
+
+    // Horsepower; optional
+    @Min(1)
+    @Max(2_000)
+    private Integer power;
+
+    @Size(max = 2000)
+    private String description;
+
+    // Where the car is being sold
+    @NotNull
+    private Municipality municipality;
 }

@@ -36,7 +36,7 @@ public class CustomerServiceImpl implements CustomerService {
 
         Customer customer = new Customer();
         customer.setName(customerRequest.getName());
-        customer.setAddress(customerRequest.getAddress());
+        customer.setCity(customerRequest.getCity());
         customer.setPhone(customerRequest.getPhone());
         customer.setSellerType(customerRequest.getSellerType());
         customerRepository.save(customer);
@@ -54,7 +54,7 @@ public class CustomerServiceImpl implements CustomerService {
         requireOwnCustomer(customer);
 
         customer.setName(customerRequest.getName());
-        customer.setAddress(customerRequest.getAddress());
+        customer.setCity(customerRequest.getCity());
         customer.setPhone(customerRequest.getPhone());
         customer.setSellerType(customerRequest.getSellerType());
         customerRepository.save(customer);
@@ -63,6 +63,7 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public CustomerResponse findById(String id) {
         return mapToCustomerResponse(findCustomer(id));
     }
@@ -80,6 +81,7 @@ public class CustomerServiceImpl implements CustomerService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<CustomerResponse> listCustomers() {
         return customerRepository.findAll().stream().map(this::mapToCustomerResponse).toList();
     }
@@ -107,7 +109,7 @@ public class CustomerServiceImpl implements CustomerService {
         CustomerResponse customerResponse = new CustomerResponse();
         customerResponse.setId(customer.getId());
         customerResponse.setName(customer.getName());
-        customerResponse.setAddress(customer.getAddress());
+        customerResponse.setCity(customer.getCity());
         customerResponse.setPhone(customer.getPhone());
         customerResponse.setSellerType(customer.getSellerType());
 

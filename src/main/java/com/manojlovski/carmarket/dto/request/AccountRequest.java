@@ -10,6 +10,7 @@ import lombok.Setter;
 @Setter
 public class AccountRequest {
 
+    // Can't contain "@" (checked in AccountServiceImpl, which lets accounts from before that rule keep theirs)
     @NotBlank
     @Size(max = 40)
     private String username;

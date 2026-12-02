@@ -60,9 +60,11 @@ export function SessionProvider({children}) {
         }
     }, [setSession, toast]);
 
-    const login = useCallback(async (username, password) => {
-        const account = await request('GET', '/api/accounts/me', undefined, {username, password});
-        setSession({username, password, account});
+    // login is the username or the email. The session keeps the username either way, since that is what
+    // the page shows, and the server accepts it just the same.
+    const login = useCallback(async (login, password) => {
+        const account = await request('GET', '/api/accounts/me', undefined, {username: login, password});
+        setSession({username: account.username, password, account});
         return account;
     }, [setSession]);
 

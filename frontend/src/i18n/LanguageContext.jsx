@@ -1,5 +1,6 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
 import {ApiError} from '../api.js';
+import {cityName, cityOptions, municipalityName, municipalityOptions} from '../municipalities.js';
 import {COLOR_NAMES, MK_API_MESSAGES, MK_VALIDATION_MESSAGES, TRANSLATIONS} from './translations.js';
 
 const LANGUAGE_KEY = 'car-market-language';
@@ -32,6 +33,14 @@ function formatPrice(language, price, currency = 'EUR') {
     return new Intl.NumberFormat('en-GB', {
         style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits,
     }).format(amount);
+}
+
+// "125,000" in English, "125.000" in Macedonian
+function formatNumber(language, value) {
+    if (language === 'mk') {
+        return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+    return new Intl.NumberFormat('en-GB').format(value);
 }
 
 // "30.11.2026" in Macedonian, "30/11/2026" in English
@@ -140,6 +149,11 @@ export function LanguageProvider({children}) {
             validationMessage,
             colorName: color => COLOR_NAMES[language]?.[color] ?? color,
             formatPrice: (price, currency) => formatPrice(language, price, currency),
+            formatNumber: number => formatNumber(language, number),
+            municipalityName: code => municipalityName(code, language),
+            municipalityOptions: () => municipalityOptions(language),
+            cityName: code => cityName(code, language),
+            cityOptions: () => cityOptions(language),
             formatDate: date => formatDate(language, date),
         };
     }, [language, setLanguage]);

@@ -33,6 +33,7 @@ public class SecurityConfig {
                         // sign-up (400, 409) reached /error anonymously and came back as 401 instead.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, SecurityPatterns.WEB_APP).permitAll()
+                        .requestMatchers(HttpMethod.GET, SecurityPatterns.PUBLIC_READ).permitAll()
                         .requestMatchers(HttpMethod.POST, SecurityPatterns.ACCOUNT).permitAll()
                         .requestMatchers(SecurityPatterns.ALL).authenticated())
                 .httpBasic(Customizer.withDefaults())

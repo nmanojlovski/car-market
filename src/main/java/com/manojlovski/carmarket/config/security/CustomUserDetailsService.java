@@ -9,17 +9,31 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+import java.util.Optional;
+
 @Service
 @RequiredArgsConstructor
 public class CustomUserDetailsService implements UserDetailsService {
     private final AccountRepository accountRepository;
 
+    // People log in with their username or their email. Anything with an "@" is looked up as an email first
+    // (in any case, as long as that doesn't make it match more than one account), and only then as a username,
+    // for accounts made before usernames had to be free of "@". So an old username can't block someone else's
+    // email login.
     @Override
-    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        Account account = accountRepository.findByUsername(username)
-                  .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+    public UserDetails loadUserByUsername(String login) throws UsernameNotFoundException {
+        Optional<Account> account = login.contains("@")
+                ? accountRepository.findByEmail(login)
+                        .or(() -> onlyMatch(accountRepository.findAllByEmailIgnoreCase(login)))
+                        .or(() -> accountRepository.findByUsername(login))
+                : accountRepository.findByUsername(login);
 
-        return mapToCustomUserDetails(account);
+        return mapToCustomUserDetails(account.orElseThrow(() -> new UsernameNotFoundException("User not found")));
+    }
+
+    private static Optional<Account> onlyMatch(List<Account> accounts) {
+        return accounts.size() == 1 ? Optional.of(accounts.getFirst()) : Optional.empty();
     }
 
     private CustomUserDetails mapToCustomUserDetails(Account account) {

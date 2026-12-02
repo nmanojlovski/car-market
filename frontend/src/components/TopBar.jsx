@@ -2,6 +2,7 @@ import {Link, NavLink} from 'react-router-dom';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
 import {useSession} from '../session/SessionContext.jsx';
 import LanguageSwitch from './LanguageSwitch.jsx';
+import ThemeSwitch from './ThemeSwitch.jsx';
 import {useToast} from './Toast.jsx';
 
 function BrandLogo() {
@@ -41,22 +42,25 @@ export default function TopBar() {
                     <>
                         <NavLink to="/cars">{t('nav.browse')}</NavLink>
                         <NavLink to="/my-cars">{t('nav.myCars')}</NavLink>
-                        <NavLink to="/profile">{t('nav.profile')}</NavLink>
-                        <NavLink to="/account">{t('nav.account')}</NavLink>
-                        <span className="nav-user" title={t('nav.loggedInAs', {name: session.username})}>
+                        <NavLink to="/settings">{t('nav.settings')}</NavLink>
+                        <Link className="nav-user" to="/settings" title={t('nav.loggedInAs', {name: session.username})}>
                             <span className="avatar">{session.username.charAt(0)}</span>
                             <span className="nav-username">{session.username}</span>
-                        </span>
+                        </Link>
                         <button type="button" className="link-button" onClick={handleLogout}>{t('nav.logout')}</button>
                     </>
                 ) : (
                     <>
+                        <NavLink to="/cars">{t('nav.browse')}</NavLink>
                         <NavLink to="/login">{t('nav.login')}</NavLink>
                         <Link className="button small" to="/signup">{t('nav.signup')}</Link>
                     </>
                 )}
             </nav>
-            <LanguageSwitch/>
+            <div className="topbar-tools">
+                <ThemeSwitch/>
+                <LanguageSwitch/>
+            </div>
         </header>
     );
 }

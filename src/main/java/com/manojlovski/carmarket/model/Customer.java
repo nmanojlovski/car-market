@@ -1,6 +1,7 @@
 package com.manojlovski.carmarket.model;
 
 import com.manojlovski.carmarket.model.base.BaseModel;
+import com.manojlovski.carmarket.model.enums.City;
 import com.manojlovski.carmarket.model.enums.SellerType;
 import jakarta.persistence.*;
 import lombok.Data;
@@ -20,7 +21,8 @@ public class Customer extends BaseModel {
     @Column(nullable = false)
     private String name;
 
-    private String address;
+    @Enumerated(value = EnumType.STRING)
+    private City city;
 
     private String phone;
 
@@ -28,8 +30,9 @@ public class Customer extends BaseModel {
     @Enumerated(value = EnumType.STRING)
     private SellerType sellerType;
 
-    // Left out of toString/equals/hashCode: each Car points back here, so including it recurses forever
-    @OneToMany(mappedBy = "customer", fetch = FetchType.EAGER, cascade = CascadeType.REMOVE)
+    // Left out of toString/equals/hashCode: each Car points back here, so including it recurses forever.
+    // Loaded only when used: otherwise every login and every car search would load all of a seller's cars.
+    @OneToMany(mappedBy = "customer", fetch = FetchType.LAZY, cascade = CascadeType.REMOVE)
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private List<Car> cars;

@@ -38,9 +38,13 @@ On Windows, use `mvnw.cmd` instead of `./mvnw`.
 
 ## Web page (React)
 
-The page covers everything the API does: sign up and log in, browse all cars with their sellers, create and
-edit your seller profile, list, edit and delete your cars, and change or delete your account. A flag switch
-in the top bar changes the language between English and Macedonian. It talks to the API below, logging in
+The page covers everything the API does: sign up and log in (with your username or email; you then land on
+the home page, the same one visitors see), browse all cars with their sellers, open a seller's own page
+(by clicking their name) with their public details and every car they sell, list, edit
+and delete your cars, and, on one "Profile settings" page, edit the seller details buyers see, change your
+login and password, or delete your seller profile or account. A flag switch in the top bar changes the
+language between English and Macedonian, and a moon/sun switch next to it changes between the dark theme
+(black, orange and red) and a light one (white and orange); both choices are remembered by the browser. It talks to the API below, logging in
 with HTTP Basic auth; your username and password are kept for the browser tab until you log out or close it.
 
 The source is in `frontend/`:
@@ -48,10 +52,17 @@ The source is in `frontend/`:
 | Path | What's in it |
 |---|---|
 | `src/main.jsx`, `src/App.jsx` | Start-up and the list of pages (addresses look like `/#/cars`) |
-| `src/pages/` | One component per page: cars for sale, my listings, profile, account, login, sign-up |
-| `src/components/` | Shared pieces: top bar, car card, car and profile forms, language switch |
+| `src/pages/` | One component per page: cars for sale (with search), a car's own page, a seller's page, my listings, profile settings, login, sign-up |
+| `src/components/` | Shared pieces: top bar, car card, car and profile forms, language and theme switches |
 | `src/session/`, `src/api.js` | Logging in and calling the API |
-| `src/i18n/` | English and Macedonian texts, and price and date formats |
+| `src/photos.js` | Shrinks photos in the browser before they are uploaded |
+| `src/i18n/` | English and Macedonian texts, and price, number and date formats |
+
+Anyone can browse and search the cars and open a car's page; listing and changing cars needs an account.
+The cars page shows the search box and the municipality filter, with the other filters behind "More filters"
+and the sort order above the results.
+Search filters are kept in the address (for example `/#/cars?brand=Audi&maxPrice=20000`), so a search can be
+bookmarked or shared.
 
 Every Maven build (`mvnw test`, `mvnw package`, `mvnw spring-boot:test-run` and so on) runs `npm install` and
 `npm run build` in `frontend/`, which writes the finished page into `src/main/resources/static` (not kept in
@@ -63,20 +74,83 @@ port 8080. If you run the app from IntelliJ, run a Maven build once first so the
 
 ## API
 
-Every endpoint except sign-up uses HTTP Basic auth with your username and password.
+Reading cars, sellers and photos is open to everyone. Everything else, except sign-up, uses HTTP Basic auth
+with your username or email, and your password.
 
 | Method | Path | Who can call it | What it does |
 |---|---|---|---|
-| POST | `/api/accounts` | anyone | Sign up with `username`, `email` and `password` |
+| POST | `/api/accounts` | anyone | Sign up with `username` (which can't contain `@`), `email` and `password` |
 | GET | `/api/accounts/me` | logged-in users | Your own account |
 | GET, PUT, DELETE | `/api/accounts/{id}` | that account only | Read, change or delete your account. Deleting it also deletes your seller profile and cars |
-| GET | `/api/customers`, `/api/customers/{id}` | logged-in users | Seller profiles |
-| POST | `/api/customers` | logged-in users | Create your seller profile: `name`, `sellerType` (`INDIVIDUAL` or `COMPANY`), and optionally `address` and `phone` |
+| GET | `/api/customers/{id}` | anyone | One seller's profile |
+| GET | `/api/customers` | logged-in users | All seller profiles (not public, so nobody can collect every seller's phone number at once) |
+| POST | `/api/customers` | logged-in users | Create your seller profile: `name`, `sellerType` (`INDIVIDUAL` or `COMPANY`), and optionally `phone` and `city` (roughly where the seller is: `SKOPJE` or one of the municipalities outside Skopje, listed in `City.java`) |
 | PUT, DELETE | `/api/customers/{id}` | the profile's owner | Change or delete your profile. Deleting it also deletes your cars |
-| GET | `/api/cars`, `/api/cars/{id}` | logged-in users | Cars for sale |
-| POST | `/api/cars` | users with a seller profile | List a car: `brand`, `model`, `color`, `year`, `price`, `currency` (`EUR` or `MKD`) |
-| PUT, DELETE | `/api/cars/{id}` | the car's seller | Change or delete your listing |
+| GET | `/api/cars` | anyone | Cars for sale, one page at a time, newest first; filter, sort and page with the query parameters below |
+| GET | `/api/cars/{id}` | anyone | One car |
+| POST | `/api/cars` | users with a seller profile | List a car with its photos: multipart form data with the car's fields (below) as JSON in a part named `car`, and one part named `files` per photo (at least one) |
+| PUT | `/api/cars/{id}` | the car's seller | Change your listing: either the fields as JSON (photos stay as they are), or multipart form data like `POST`, with a `removePhotoIds` part for each photo to remove and `files` for new ones |
+| DELETE | `/api/cars/{id}` | the car's seller | Delete your listing and its photos |
+| POST | `/api/cars/{id}/photos` | the car's seller | Add photos: multipart form data, one part named `files` per photo |
+| DELETE | `/api/cars/{id}/photos/{photoId}` | the car's seller | Remove a photo (not the car's last one) |
+| GET | `/api/photos/{photoId}` | anyone | The photo itself |
+
+**Car fields:** `brand`, `model`, `color`, `year`, `price`, `currency` (`EUR` or `MKD`), `mileage` (km),
+`fuelType` (`PETROL`, `DIESEL`, `HYBRID`, `ELECTRIC` or `LPG`), `transmission` (`MANUAL` or `AUTOMATIC`) and
+`municipality` (where the car is sold: one of the 80 municipalities of North Macedonia, such as `CENTAR`,
+`BITOLA` or `OHRID`; the full list is in `Municipality.java`) are required; `engineSize` (cm³), `power` (hp)
+and `description` are optional. Responses also include
+`photoIds`, in display order (the first is the cover photo), and the seller's `customerId`, `sellerName` and
+`sellerType`.
+
+**Photos:** every car has at least one and at most 10; JPEG, PNG or WebP, at most 5 MB each. They are stored
+in the database. Listing or changing a car together with its photos happens all at once: if anything is
+rejected, nothing is saved.
+
+**Search parameters** for `GET /api/cars`, all optional:
+
+| Parameter | Meaning |
+|---|---|
+| `q` | Text found in the brand, model or description |
+| `brand`, `fuelType`, `transmission`, `sellerType` | Exact match |
+| `municipality` | Cars sold in this municipality; repeat it for several (the page's "City of Skopje" sends all ten of Skopje's) |
+| `minPrice`, `maxPrice`, `priceCurrency` | Price range in `EUR` (the default) or `MKD`. Cars priced in the other currency are converted at 61.5 MKD per euro |
+| `minYear`, `maxYear`, `maxMileage` | Year range and highest mileage |
+| `sellerId` | Only this seller's cars |
+| `sort` | `newest` (the default), `price-asc`, `price-desc`, `year-desc` or `mileage-asc`. Cars that tie are ordered newest first, then by id, so the order never changes between pages |
+| `page` | Which page, counting from 0 (the default) |
+| `size` | Cars per page: 20 by default, at most 50 (larger values are cut to 50) |
+
+The answer is one page, with the totals for every page:
+
+```json
+{
+  "items": [ ...up to 20 cars... ],
+  "page": 0,
+  "size": 20,
+  "totalItems": 4873,
+  "totalPages": 244
+}
+```
+
+A page past the end has an empty `items` list rather than being an error. The web page counts pages from 1 in
+its address (`/#/cars?fuelType=DIESEL&page=3`) and leaves `page` out on the first one.
 
 Errors come back with the matching status: 400 for invalid input (with the failing fields listed),
 401 when not logged in, 403 when changing something that isn't yours, 404 when it doesn't exist,
-and 409 for a taken username or email.
+409 for a taken username or email, too many photos or removing a car's last photo, 413 for a photo or an
+upload that is too large, and 415 for a file that isn't a supported image.
+
+### Breaking API changes
+
+Clients written for the earlier API need these changes:
+
+- `GET /api/cars` returns one page (`items`, `page`, `size`, `totalItems`, `totalPages`) instead of a plain
+  list of every car.
+- `POST /api/cars` only takes multipart form data: the car as JSON in a part named `car` and at least one
+  photo in parts named `files`.
+- Seller profiles have a `city` instead of an `address`.
+- `GET /api/customers`, the list of all sellers, needs a login; `GET /api/customers/{id}` stays public.
+
+Usernames can no longer contain `@`. Accounts made before that rule keep theirs, and logging in with
+something that contains `@` looks for a matching email first.

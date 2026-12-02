@@ -1,0 +1,147 @@
+package com.manojlovski.carmarket.service.impl;
+
+import com.manojlovski.carmarket.config.exception.ConflictException;
+import com.manojlovski.carmarket.config.exception.ForbiddenException;
+import com.manojlovski.carmarket.config.exception.NotFoundException;
+import com.manojlovski.carmarket.config.security.context.SecurityContext;
+import com.manojlovski.carmarket.model.Car;
+import com.manojlovski.carmarket.model.CarPhoto;
+import com.manojlovski.carmarket.repository.CarPhotoRepository;
+import com.manojlovski.carmarket.repository.CarRepository;
+import com.manojlovski.carmarket.service.CarPhotoService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class CarPhotoServiceImpl implements CarPhotoService {
+
+    public static final int MIN_PHOTOS_PER_CAR = 1;
+    public static final int MAX_PHOTOS_PER_CAR = 10;
+    public static final String NEEDS_A_PHOTO = "A car needs at least one photo";
+    public static final int MAX_PHOTO_MEGABYTES = 5;
+
+    private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+
+    private final CarRepository carRepository;
+    private final CarPhotoRepository carPhotoRepository;
+    private final SecurityContext securityContext;
+
+    // Adds the photos after the car's existing ones. If any file is rejected, none of them are saved.
+    @Override
+    @Transactional
+    public void addPhotos(String carId, List<MultipartFile> files) {
+        Car car = findOwnCar(carId);
+        if (files == null || files.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose at least one photo");
+        }
+        changePhotos(car, List.of(), files);
+    }
+
+    // Refused for a car's last photo: every listing needs at least one
+    @Override
+    @Transactional
+    public void deletePhoto(String carId, String photoId) {
+        changePhotos(findOwnCar(carId), List.of(photoId), List.of());
+    }
+
+    // All in one transaction: if any file is rejected, or the car would end up with no photos or too many,
+    // nothing changes.
+    @Override
+    @Transactional
+    public void changePhotos(Car car, List<String> removePhotoIds, List<MultipartFile> newPhotos) {
+        List<CarPhoto> removed = (removePhotoIds == null ? List.<String>of() : removePhotoIds).stream()
+                .distinct()
+                .map(photoId -> carPhotoRepository.findById(photoId)
+                        .filter(found -> found.getCar().getId().equals(car.getId()))
+                        .orElseThrow(() -> new NotFoundException("Photo with the id: " + photoId + " not found")))
+                .toList();
+        List<MultipartFile> added = newPhotos == null ? List.of() : newPhotos;
+
+        long photoCount = carPhotoRepository.countByCarId(car.getId()) - removed.size() + added.size();
+        if (photoCount < MIN_PHOTOS_PER_CAR) {
+            throw new ConflictException(NEEDS_A_PHOTO);
+        }
+        if (photoCount > MAX_PHOTOS_PER_CAR) {
+            throw new ConflictException("A car can have at most " + MAX_PHOTOS_PER_CAR + " photos");
+        }
+
+        int sortOrder = carPhotoRepository.findLastSortOrder(car.getId());
+        carPhotoRepository.deleteAll(removed);
+        for (MultipartFile file : added) {
+            byte[] data = readBytes(file);
+            if (data.length > MAX_PHOTO_MEGABYTES * 1024 * 1024) {
+                throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                        "Each photo can be at most " + MAX_PHOTO_MEGABYTES + " MB");
+            }
+            String contentType = detectImageType(data);
+            if (contentType == null) {
+                throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                        "Only JPEG, PNG or WebP images are allowed");
+            }
+
+            CarPhoto photo = new CarPhoto();
+            photo.setCar(car);
+            photo.setContentType(contentType);
+            photo.setData(data);
+            photo.setSortOrder(++sortOrder);
+            carPhotoRepository.save(photo);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CarPhoto getPhoto(String photoId) {
+        return carPhotoRepository.findById(photoId)
+                .orElseThrow(() -> new NotFoundException("Photo with the id: " + photoId + " not found"));
+    }
+
+    private Car findOwnCar(String carId) {
+        Car car = carRepository.findById(carId)
+                .orElseThrow(() -> new NotFoundException("Car with the id: " + carId + " not found"));
+        if (!car.getCustomer().getId().equals(securityContext.getPrincipal().getCustomerId())) {
+            throw new ForbiddenException("You can only change your own cars");
+        }
+        return car;
+    }
+
+    private static byte[] readBytes(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    // The image type from the file's first bytes. The type the browser claims can't be trusted, and
+    // checking the content also keeps anything that isn't an image from being served back to visitors.
+    static String detectImageType(byte[] data) {
+        if (data.length >= 3 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xD8 && (data[2] & 0xFF) == 0xFF) {
+            return "image/jpeg";
+        }
+        if (data.length >= PNG_SIGNATURE.length && startsWith(data, PNG_SIGNATURE, 0)) {
+            return "image/png";
+        }
+        if (data.length >= 12 && startsWith(data, "RIFF".getBytes(), 0) && startsWith(data, "WEBP".getBytes(), 8)) {
+            return "image/webp";
+        }
+        return null;
+    }
+
+    private static boolean startsWith(byte[] data, byte[] prefix, int offset) {
+        for (int i = 0; i < prefix.length; i++) {
+            if (data[offset + i] != prefix[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+}

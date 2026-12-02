@@ -14,18 +14,20 @@ export default function LoginPage() {
     const navigate = useNavigate();
     useTitle('title.login');
 
-    async function handleLogin({username, password}) {
-        const account = await login(username, password);
+    // Straight to the home page, the same one visitors see
+    async function handleLogin({login: usernameOrEmail, password}) {
+        const account = await login(usernameOrEmail.trim(), password);
         toast(t('login.welcome', {name: account.username}));
-        navigate('/cars');
+        navigate('/');
     }
 
     return (
         <>
             <PageHeader title={t('login.title')}/>
             <Form className="form" onSubmit={handleLogin}>
-                <Field label={t('login.username')}>
-                    <input name="username" required autoComplete="username" autoFocus/>
+                <Field label={t('login.usernameOrEmail')}>
+                    <input name="login" required autoComplete="username" autoCapitalize="none" spellCheck={false}
+                           autoFocus/>
                 </Field>
                 <Field label={t('login.password')}>
                     <input name="password" type="password" required autoComplete="current-password"/>
