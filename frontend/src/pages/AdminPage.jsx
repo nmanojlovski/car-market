@@ -155,7 +155,8 @@ function ListingsTab({onChange}) {
     );
 }
 
-// Every account, newest first, with Block or Unblock. Admin accounts get no buttons: they can't be blocked.
+// Every account, newest first, with Block or Unblock. Admin accounts can't be blocked, so they get no Block button
+// (only Unblock, for an account blocked before it was made an admin).
 function UsersTab({onChange}) {
     const {t, formatDate, formatNumber, describeError} = useLanguage();
     const {api} = useSession();
@@ -220,17 +221,18 @@ function UsersTab({onChange}) {
                                 </span>
                             </div>
                             <div className="admin-row-actions">
-                                {account.role !== 'ADMIN' && (account.blocked ? (
+                                {/* Unblock always works; Block isn't offered for admins, who can't be blocked */}
+                                {account.blocked ? (
                                     <button type="button" className="button small secondary"
                                             disabled={changingId === account.id} onClick={() => setBlocked(account, false)}>
                                         {t('admin.unblock')}
                                     </button>
-                                ) : (
+                                ) : account.role !== 'ADMIN' && (
                                     <button type="button" className="button small danger"
                                             disabled={changingId === account.id} onClick={() => setBlocked(account, true)}>
                                         {t('admin.block')}
                                     </button>
-                                ))}
+                                )}
                             </div>
                         </li>
                     ))}

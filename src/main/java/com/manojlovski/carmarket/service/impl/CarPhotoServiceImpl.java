@@ -40,7 +40,7 @@ public class CarPhotoServiceImpl implements CarPhotoService {
     @Transactional
     public void addPhotos(String carId, List<MultipartFile> files) {
         Car car = findOwnCar(carId);
-        if (files == null || files.isEmpty()) {
+        if (files == null || files.stream().allMatch(MultipartFile::isEmpty)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose at least one photo");
         }
         changePhotos(car, List.of(), files);
@@ -58,13 +58,16 @@ public class CarPhotoServiceImpl implements CarPhotoService {
     @Override
     @Transactional
     public void changePhotos(Car car, List<String> removePhotoIds, List<MultipartFile> newPhotos) {
-        List<CarPhoto> removed = (removePhotoIds == null ? List.<String>of() : removePhotoIds).stream()
-                .distinct()
-                .map(photoId -> carPhotoRepository.findById(photoId)
-                        .filter(found -> found.getCar().getId().equals(car.getId()))
-                        .orElseThrow(() -> new NotFoundException("Photo with the id: " + photoId + " not found")))
-                .toList();
-        List<MultipartFile> added = newPhotos == null ? List.of() : newPhotos;
+        List<String> removed = removePhotoIds == null ? List.of() : removePhotoIds.stream().distinct().toList();
+        if (!removed.isEmpty()) {
+            List<String> ofThisCar = carPhotoRepository.findIdsOfCar(car.getId(), removed);
+            removed.stream().filter(photoId -> !ofThisCar.contains(photoId)).findFirst().ifPresent(photoId -> {
+                throw new NotFoundException("Photo with the id: " + photoId + " not found");
+            });
+        }
+        // An empty file part (a form's file field left empty) is no photo
+        List<MultipartFile> added = newPhotos == null ? List.of()
+                : newPhotos.stream().filter(file -> !file.isEmpty()).toList();
 
         long photoCount = carPhotoRepository.countByCarId(car.getId()) - removed.size() + added.size();
         if (photoCount < MIN_PHOTOS_PER_CAR) {
@@ -75,7 +78,9 @@ public class CarPhotoServiceImpl implements CarPhotoService {
         }
 
         int sortOrder = carPhotoRepository.findLastSortOrder(car.getId());
-        carPhotoRepository.deleteAll(removed);
+        if (!removed.isEmpty()) {
+            carPhotoRepository.deleteAllByIdInBatch(removed);
+        }
         for (MultipartFile file : added) {
             byte[] data = readBytes(file);
             if (data.length > MAX_PHOTO_MEGABYTES * 1024 * 1024) {
@@ -105,7 +110,7 @@ public class CarPhotoServiceImpl implements CarPhotoService {
     }
 
     private Car findOwnCar(String carId) {
-        Car car = carRepository.findById(carId)
+        Car car = carRepository.findByIdForUpdate(carId)
                 .orElseThrow(() -> new NotFoundException("Car with the id: " + carId + " not found"));
         if (!car.getCustomer().getId().equals(securityContext.getPrincipal().getCustomerId())) {
             throw new ForbiddenException("You can only change your own cars");

@@ -60,7 +60,7 @@ public class AdminServiceImpl implements AdminService {
         }
         if (!account.isBlocked()) {
             account.setBlocked(true);
-            log.info("admin {} blocked account {} ({})", adminName(), account.getId(), account.getUsername());
+            log.info("admin {} blocked account {} ({})", adminName(), account.getId(), forLog(account.getUsername()));
         }
         return mapAccount(account);
     }
@@ -71,7 +71,7 @@ public class AdminServiceImpl implements AdminService {
         Account account = findAccount(id);
         if (account.isBlocked()) {
             account.setBlocked(false);
-            log.info("admin {} unblocked account {} ({})", adminName(), account.getId(), account.getUsername());
+            log.info("admin {} unblocked account {} ({})", adminName(), account.getId(), forLog(account.getUsername()));
         }
         return mapAccount(account);
     }
@@ -95,7 +95,7 @@ public class AdminServiceImpl implements AdminService {
         String description = car.getYear() + " " + car.getBrand() + " " + car.getModel();
         String seller = car.getCustomer().getName();
         carService.delete(car);
-        log.info("admin {} deleted car {} ({}, seller {})", adminName(), id, description, seller);
+        log.info("admin {} deleted car {} ({}, seller {})", adminName(), id, forLog(description), forLog(seller));
     }
 
     @Override
@@ -111,7 +111,13 @@ public class AdminServiceImpl implements AdminService {
     }
 
     private String adminName() {
-        return securityContext.getPrincipal().getUsername();
+        return forLog(securityContext.getPrincipal().getUsername());
+    }
+
+    // Usernames and car names are typed by users. A line break in one could add a made-up line to the log,
+    // which is the record of what admins did, so line breaks and tabs are replaced.
+    private static String forLog(String text) {
+        return text == null ? null : text.replaceAll("[\\r\\n\\t]", "_");
     }
 
     // A lower-case LIKE pattern for the account search; "%" (everyone) when there's no text

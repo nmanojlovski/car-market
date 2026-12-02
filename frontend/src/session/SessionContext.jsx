@@ -60,8 +60,9 @@ export function SessionProvider({children}) {
             }
             if (error instanceof ApiError && error.status === 403 && path.startsWith('/api/admin/') && current) {
                 request('GET', '/api/accounts/me', undefined, current).then(account => {
-                    if (sessionRef.current) {
-                        setSession({...sessionRef.current, account});
+                    const now = sessionRef.current;
+                    if (now && now.username === current.username && now.password === current.password) {
+                        setSession({...now, account});
                     }
                 }, () => {
                 });
@@ -70,11 +71,12 @@ export function SessionProvider({children}) {
         }
     }, [setSession, toast]);
 
-    // login is the username or the email. The session keeps the username either way, since that is what
-    // the page shows, and the server accepts it just the same.
+    // login is the username or the email, kept exactly as typed for the requests that follow: swapping an email
+    // for the username could point an old username that looks like an email at someone else's account. The page
+    // shows the username from session.account.
     const login = useCallback(async (login, password) => {
         const account = await request('GET', '/api/accounts/me', undefined, {username: login, password});
-        setSession({username: account.username, password, account});
+        setSession({username: login, password, account});
         return account;
     }, [setSession]);
 

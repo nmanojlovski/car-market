@@ -112,8 +112,10 @@ public class AccountServiceImpl implements AccountService {
                 .ifPresent(other -> {
                     throw new ConflictException("Username " + accountRequest.getUsername() + " is already taken");
                 });
-        accountRepository.findByEmail(accountRequest.getEmail())
+        // Compared ignoring case, since logging in by email ignores it too
+        accountRepository.findAllByEmailIgnoreCase(accountRequest.getEmail()).stream()
                 .filter(other -> !other.getId().equals(accountId))
+                .findFirst()
                 .ifPresent(other -> {
                     throw new ConflictException("Email " + accountRequest.getEmail() + " is already in use");
                 });

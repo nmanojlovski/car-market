@@ -133,6 +133,9 @@ class CarMarketApiTest extends IntegrationTest {
         assertThat(rest.postForEntity("/api/accounts",
                 accountBody("new-" + alice.username(), alice.username() + "@example.com"), String.class)
                 .getStatusCode()).isEqualTo(CONFLICT);
+        assertThat(rest.postForEntity("/api/accounts",
+                accountBody("other-" + alice.username(), alice.username().toUpperCase() + "@EXAMPLE.COM"), String.class)
+                .getStatusCode()).as("the same email in other letters").isEqualTo(CONFLICT);
     }
 
     @Test
@@ -442,6 +445,8 @@ class CarMarketApiTest extends IntegrationTest {
         createCustomer(alice);
 
         assertThat(postCar(alice, carBody("Audi", new BigDecimal("9000.00")))).as("no photo").isEqualTo(BAD_REQUEST);
+        assertThat(postCar(alice, carBody("Audi", new BigDecimal("9000.00")), new byte[0]))
+                .as("an empty file field").isEqualTo(BAD_REQUEST);
         assertThat(send(alice, POST, "/api/cars", carBody("Audi", new BigDecimal("9000.00"))))
                 .as("details only, as JSON").isEqualTo(UNSUPPORTED_MEDIA_TYPE);
 

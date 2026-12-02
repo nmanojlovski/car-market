@@ -67,7 +67,7 @@ public class CarServiceImpl implements CarService {
         Customer customer = customerRepository.findById(customerId).orElseThrow(
                 () -> new NotFoundException("Customer with the id: " + customerId + " not found")
         );
-        if (photos == null || photos.isEmpty()) {
+        if (photos == null || photos.stream().allMatch(MultipartFile::isEmpty)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, CarPhotoServiceImpl.NEEDS_A_PHOTO);
         }
 
@@ -103,7 +103,8 @@ public class CarServiceImpl implements CarService {
     @Override
     public CarResponse updateCar(String id, CarRequest carRequest, List<String> removePhotoIds,
                                  List<MultipartFile> newPhotos) {
-        Car car = findCar(id);
+        // Locked like a photo upload, so this and a photo change on the same car can't both pass the photo count
+        Car car = carRepository.findByIdForUpdate(id).orElseThrow(() -> notFound(id));
         requireOwnCar(car);
 
         applyRequest(car, carRequest);
