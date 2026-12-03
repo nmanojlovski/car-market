@@ -8,6 +8,7 @@ import {LoadError, Loading, PageHeader} from '../components/PageParts.jsx';
 import {useToast} from '../components/Toast.jsx';
 import {useLoad, useTitle} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
+import {sellerPath} from '../paths.js';
 import {useSession} from '../session/SessionContext.jsx';
 
 function EyeIcon() {
@@ -81,7 +82,7 @@ function PublicSection({customer, reload}) {
             <SectionHead title={t('settings.public')} visibility={<Visibility isPublic/>}
                          intro={t(customer ? 'settings.publicIntro' : 'settings.publicIntroNew')}/>
             {customer && (
-                <Link className="text-link" to={`/sellers/${customer.id}`}>{t('settings.viewPublic')} →</Link>
+                <Link className="text-link" to={sellerPath(customer.id, customer.slug)}>{t('settings.viewPublic')} →</Link>
             )}
             {customer ? (
                 <CustomerForm key={customer.id} customer={customer} submitLabel={t('saveChanges')} onSubmit={async values => {

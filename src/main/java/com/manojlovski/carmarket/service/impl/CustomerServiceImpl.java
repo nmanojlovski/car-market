@@ -12,6 +12,7 @@ import com.manojlovski.carmarket.repository.AccountRepository;
 import com.manojlovski.carmarket.repository.CarRepository;
 import com.manojlovski.carmarket.repository.CustomerRepository;
 import com.manojlovski.carmarket.service.CustomerService;
+import com.manojlovski.carmarket.web.Slugs;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -138,6 +139,7 @@ public class CustomerServiceImpl implements CustomerService {
     private CustomerResponse mapToCustomerResponse(Customer customer, List<String> carIds) {
         CustomerResponse customerResponse = new CustomerResponse();
         customerResponse.setId(customer.getId());
+        customerResponse.setSlug(Slugs.sellerSlug(customer.getName()));
         customerResponse.setName(customer.getName());
         customerResponse.setCity(customer.getCity());
         customerResponse.setPhone(customer.getPhone());

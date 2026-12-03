@@ -72,7 +72,8 @@ class CarMarketApiTest extends IntegrationTest {
         ResponseEntity<String> page = rest.getForEntity("/", String.class);
 
         assertThat(page.getStatusCode()).isEqualTo(OK);
-        assertThat(page.getBody()).contains("<title>Car Market</title>", "<div id=\"root\">");
+        assertThat(page.getBody()).contains("<title>Car Market · Used cars for sale in North Macedonia</title>",
+                "<div id=\"root\">");
 
         // The React build gives its script and stylesheet hashed names, so read them from the page
         Matcher assets = Pattern.compile("(?:src|href)=\"(/assets/[^\"]+)\"").matcher(page.getBody());

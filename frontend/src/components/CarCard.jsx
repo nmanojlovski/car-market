@@ -1,6 +1,7 @@
 import {Link} from 'react-router-dom';
 import {paintFor} from '../constants.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
+import {carPath, sellerPath} from '../paths.js';
 import {photoUrl} from '../photos.js';
 import CarArt from './CarArt.jsx';
 
@@ -30,7 +31,7 @@ export default function CarCard({car, seller, actions}) {
     const {t, colorName, formatPrice, formatNumber, municipalityName, cityName} = useLanguage();
     const paint = paintFor(car.color);
     const photos = car.photoIds ?? [];
-    const link = `/cars/${car.id}`;
+    const link = carPath(car);
 
     return (
         <article className="car-card">
@@ -65,7 +66,7 @@ export default function CarCard({car, seller, actions}) {
                 {seller && (
                     <div className="seller">
                         <span>
-                            <Link className="seller-link" to={`/sellers/${seller.id}`}><strong>{seller.name}</strong></Link>
+                            <Link className="seller-link" to={sellerPath(seller.id, seller.slug)}><strong>{seller.name}</strong></Link>
                             <span className={`badge ${seller.sellerType === 'COMPANY' ? 'company' : ''}`}>
                                 {t(`sellerType.${seller.sellerType}`)}
                             </span>

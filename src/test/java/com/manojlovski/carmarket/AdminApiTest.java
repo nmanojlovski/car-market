@@ -4,7 +4,6 @@ import com.manojlovski.carmarket.dto.response.AccountResponse;
 import com.manojlovski.carmarket.dto.response.AdminAccountResponse;
 import com.manojlovski.carmarket.dto.response.CarResponse;
 import com.manojlovski.carmarket.dto.response.CustomerResponse;
-import com.manojlovski.carmarket.model.Account;
 import com.manojlovski.carmarket.model.enums.Role;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -212,14 +211,6 @@ class AdminApiTest extends IntegrationTest {
                 .as("updating the account").isEqualTo(Role.USER);
         assertThat(accountRepository.findById(user.accountId()).orElseThrow().getRole()).isEqualTo(Role.USER);
         assertThat(send(user, GET, "/api/admin/stats", null)).isEqualTo(FORBIDDEN);
-    }
-
-    // Stands in for the UPDATE in the README: no API can make someone an admin
-    private User makeAdmin(User user) {
-        Account account = accountRepository.findById(user.accountId()).orElseThrow();
-        account.setRole(Role.ADMIN);
-        accountRepository.save(account);
-        return user;
     }
 
     private void block(User admin, User user) {

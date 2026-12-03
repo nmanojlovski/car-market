@@ -4,14 +4,16 @@ import {ApiError} from '../api.js';
 import CarCard, {PinIcon} from '../components/CarCard.jsx';
 import Pagination, {usePageParam, useStayWithinPages} from '../components/Pagination.jsx';
 import {LoadError, Loading} from '../components/PageParts.jsx';
+import ReportButton from '../components/ReportButton.jsx';
 import {useLoad, useTitle} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
+import {idFromKey, sellerPath, useCanonicalPath} from '../paths.js';
 import {useSession} from '../session/SessionContext.jsx';
 
 // A seller's public page: the details buyers may see (name, type, phone, city) and every car they are
 // selling. Anyone can open it; clicking a seller's name anywhere on the site leads here.
 export default function SellerPage() {
-    const {id} = useParams();
+    const id = idFromKey(useParams().key);
     const {t, formatDate, cityName} = useLanguage();
     const {api, session} = useSession();
     const [page, setPage] = usePageParam();
@@ -25,6 +27,7 @@ export default function SellerPage() {
         return {seller, cars};
     }, [id, page]);
     useTitle('title.seller', data?.seller.name);
+    useCanonicalPath(data ? sellerPath(data.seller.id, data.seller.slug) : null);
     useStayWithinPages(data?.cars, page, setPage);
 
     const backLink = <Link className="back-link" to="/cars">‹ {t('details.back')}</Link>;
@@ -55,6 +58,10 @@ export default function SellerPage() {
                     <p className="muted">
                         {t('seller.since', {date: formatDate(seller.createdAt)})} · {t('seller.listings', {count: cars.totalItems})}
                     </p>
+                    {!isMine && (
+                        <ReportButton target={{sellerId: seller.id}} label={t('report.seller')}
+                                      title={t('report.sellerTitle', {name: seller.name})}/>
+                    )}
                 </div>
                 {(seller.phone || seller.city) && (
                     <div className="seller-contact">

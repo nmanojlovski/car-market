@@ -38,3 +38,9 @@ export function emptyToNull(value) {
     const trimmed = (value || '').trim();
     return trimmed === '' ? null : trimmed;
 }
+
+// Why a listing or seller can be reported, in the order the report window offers them (the server takes the same)
+export const REPORT_REASONS = ['ABUSE', 'WRONG_INFO', 'WRONG_PHOTOS', 'FRAUD', 'SPAM', 'SOLD', 'OTHER'];
+
+// Sent on window when an admin changes something the open-reports count in the top bar depends on
+export const ADMIN_CHANGED = 'car-market:admin-changed';

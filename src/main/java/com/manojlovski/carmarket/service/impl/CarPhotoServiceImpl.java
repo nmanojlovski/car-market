@@ -102,6 +102,16 @@ public class CarPhotoServiceImpl implements CarPhotoService {
         }
     }
 
+    // The car then shows its drawing until the seller adds a photo, which the listing form asks for
+    @Override
+    @Transactional
+    public void removePhoto(Car car, String photoId) {
+        if (carPhotoRepository.findIdsOfCar(car.getId(), List.of(photoId)).isEmpty()) {
+            throw new NotFoundException("Photo with the id: " + photoId + " not found");
+        }
+        carPhotoRepository.deleteAllByIdInBatch(List.of(photoId));
+    }
+
     @Override
     @Transactional(readOnly = true)
     public CarPhoto getPhoto(String photoId) {

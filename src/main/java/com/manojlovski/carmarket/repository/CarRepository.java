@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -29,5 +30,33 @@ public interface CarRepository extends JpaRepository<Car, String> {
         String getCustomerId();
 
         String getId();
+    }
+
+    // Every car anyone may see (none of a blocked seller's), newest first, with what the addresses of its page
+    // and its seller's page need: for sitemap.xml
+    @Query("""
+            select c.id as id, c.brand as brand, c.model as model, c.year as year, c.updatedAt as updatedAt,
+                   s.id as sellerId, s.name as sellerName, s.updatedAt as sellerUpdatedAt
+            from Car c join c.customer s
+            where not exists (select a.id from Account a where a.customer = s and a.blocked = true)
+            order by c.createdAt desc, c.id""")
+    List<PublicCar> findAllPublic();
+
+    interface PublicCar {
+        String getId();
+
+        String getBrand();
+
+        String getModel();
+
+        Integer getYear();
+
+        Instant getUpdatedAt();
+
+        String getSellerId();
+
+        String getSellerName();
+
+        Instant getSellerUpdatedAt();
     }
 }

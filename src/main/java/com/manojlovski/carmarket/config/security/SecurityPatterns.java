@@ -1,7 +1,9 @@
 package com.manojlovski.carmarket.config.security;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import org.springframework.http.HttpMethod;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class SecurityPatterns {
@@ -12,9 +14,16 @@ public class SecurityPatterns {
     // Only /api/customers/{id} is public, not the list of all sellers, so nobody can collect every seller's
     // phone number in one request.
     public static final String[] PUBLIC_READ = { "/api/cars/**", "/api/customers/*", "/api/photos/**" };
-    // The React page built into src/main/resources/static (its scripts and styles live under /assets).
-    // It holds no data; it logs in against the API itself.
-    public static final String[] WEB_APP = { "/", "/index.html", "/favicon.svg", "/assets/**" };
     public static final String[] ALL = { "/**" };
+
+    // Every GET outside the API is the web page: its files (/assets/...), its pages (/, /cars/..., /admin...),
+    // sitemap.xml and robots.txt. The page holds no data; it logs in against the API itself. /actuator stays
+    // behind a login.
+    public static boolean isWebPage(HttpServletRequest request) {
+        boolean reading = HttpMethod.GET.matches(request.getMethod()) || HttpMethod.HEAD.matches(request.getMethod());
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        return reading && !path.startsWith("/api/") && !path.equals("/api")
+                && !path.startsWith("/actuator/") && !path.equals("/actuator");
+    }
 
 }

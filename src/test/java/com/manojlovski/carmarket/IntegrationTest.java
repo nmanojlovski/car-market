@@ -4,6 +4,7 @@ import com.manojlovski.carmarket.dto.response.AccountResponse;
 import com.manojlovski.carmarket.dto.response.CarResponse;
 import com.manojlovski.carmarket.dto.response.CustomerResponse;
 import com.manojlovski.carmarket.model.Account;
+import com.manojlovski.carmarket.model.enums.Role;
 import com.manojlovski.carmarket.repository.AccountRepository;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,6 +84,14 @@ public abstract class IntegrationTest {
     }
 
     // ---------- Helpers shared by the API tests ----------
+
+    // Stands in for the UPDATE in the README: no API can make someone an admin
+    protected User makeAdmin(User user) {
+        Account account = accountRepository.findById(user.accountId()).orElseThrow();
+        account.setRole(Role.ADMIN);
+        accountRepository.save(account);
+        return user;
+    }
 
     protected User signUp() {
         String username = "user-" + UUID.randomUUID().toString().substring(0, 8);
