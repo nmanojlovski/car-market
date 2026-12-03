@@ -4,9 +4,11 @@ import {ApiError} from '../api.js';
 import CarArt from '../components/CarArt.jsx';
 import {PinIcon} from '../components/CarCard.jsx';
 import {LoadError, Loading} from '../components/PageParts.jsx';
+import ReportButton from '../components/ReportButton.jsx';
 import {paintFor} from '../constants.js';
 import {useLoad, useTitle} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
+import {carPath, idFromKey, sellerPath, useCanonicalPath} from '../paths.js';
 import {photoUrl} from '../photos.js';
 import {useSession} from '../session/SessionContext.jsx';
 
@@ -74,7 +76,7 @@ function Spec({label, value}) {
 
 // One car's own page, with all its photos and details. Anyone can open it, and the link can be shared.
 export default function CarDetailsPage() {
-    const {id} = useParams();
+    const id = idFromKey(useParams().key);
     const {t, colorName, formatPrice, formatNumber, formatDate, municipalityName, cityName} = useLanguage();
     const {api, session} = useSession();
 
@@ -84,6 +86,7 @@ export default function CarDetailsPage() {
         return {car, seller};
     }, [id]);
     useTitle('title.cars', data ? `${data.car.brand} ${data.car.model}` : null);
+    useCanonicalPath(data ? carPath(data.car) : null);
 
     const backLink = <Link className="back-link" to="/cars">‹ {t('details.back')}</Link>;
 
@@ -120,17 +123,21 @@ export default function CarDetailsPage() {
                     <section className="seller-box">
                         <h2>{t('details.seller')}</h2>
                         <span>
-                            <Link className="seller-name seller-link" to={`/sellers/${seller.id}`}>{seller.name}</Link>
+                            <Link className="seller-name seller-link" to={sellerPath(seller.id, seller.slug)}>{seller.name}</Link>
                             <span className={`badge ${seller.sellerType === 'COMPANY' ? 'company' : ''}`}>
                                 {t(`sellerType.${seller.sellerType}`)}
                             </span>
                         </span>
                         {seller.phone && <a className="seller-phone" href={`tel:${seller.phone}`}>{seller.phone}</a>}
                         {seller.city && <span className="muted">{cityName(seller.city)}</span>}
-                        <Link className="text-link seller-all" to={`/sellers/${seller.id}`}>
+                        <Link className="text-link seller-all" to={sellerPath(seller.id, seller.slug)}>
                             {t('details.allFromSeller', {count: seller.carIds?.length ?? 0})} →
                         </Link>
                     </section>
+                    {!isMine && (
+                        <ReportButton target={{carId: car.id}} label={t('report.listing')}
+                                      title={t('report.listingTitle', {car: `${car.year} ${car.brand} ${car.model}`})}/>
+                    )}
                 </div>
             </div>
 

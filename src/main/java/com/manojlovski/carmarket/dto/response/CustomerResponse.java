@@ -13,6 +13,8 @@ import java.util.List;
 public class CustomerResponse {
 
     private String id;
+    // The words in the seller's page address, such as "auto-plus": the page is at /sellers/{slug}-{id}
+    private String slug;
 
     private String name;
 

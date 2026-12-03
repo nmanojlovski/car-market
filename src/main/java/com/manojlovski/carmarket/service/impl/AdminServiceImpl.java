@@ -6,26 +6,41 @@ import com.manojlovski.carmarket.config.security.context.SecurityContext;
 import com.manojlovski.carmarket.dto.request.AdminSearchRequest;
 import com.manojlovski.carmarket.dto.request.CarSearchRequest;
 import com.manojlovski.carmarket.dto.response.AdminAccountResponse;
+import com.manojlovski.carmarket.dto.response.AdminReportResponse;
 import com.manojlovski.carmarket.dto.response.AdminStatsResponse;
 import com.manojlovski.carmarket.dto.response.CarResponse;
 import com.manojlovski.carmarket.dto.response.PageResponse;
 import com.manojlovski.carmarket.model.Account;
 import com.manojlovski.carmarket.model.Car;
 import com.manojlovski.carmarket.model.Customer;
+import com.manojlovski.carmarket.model.Report;
+import com.manojlovski.carmarket.model.enums.ReportStatus;
 import com.manojlovski.carmarket.model.enums.Role;
 import com.manojlovski.carmarket.repository.AccountRepository;
+import com.manojlovski.carmarket.repository.CarPhotoRepository;
 import com.manojlovski.carmarket.repository.CarRepository;
 import com.manojlovski.carmarket.repository.CarSearchRepository;
 import com.manojlovski.carmarket.repository.CustomerRepository;
+import com.manojlovski.carmarket.repository.ReportRepository;
 import com.manojlovski.carmarket.service.AdminService;
+import com.manojlovski.carmarket.service.CarPhotoService;
 import com.manojlovski.carmarket.service.CarService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 // Every change made here is logged with the admin's username, so there is a record of who removed or blocked what
 @Slf4j
@@ -37,6 +52,9 @@ public class AdminServiceImpl implements AdminService {
     private final CustomerRepository customerRepository;
     private final CarRepository carRepository;
     private final CarService carService;
+    private final CarPhotoService carPhotoService;
+    private final CarPhotoRepository carPhotoRepository;
+    private final ReportRepository reportRepository;
     private final SecurityContext securityContext;
 
     @Override
@@ -98,11 +116,117 @@ public class AdminServiceImpl implements AdminService {
         log.info("admin {} deleted car {} ({}, seller {})", adminName(), id, forLog(description), forLog(seller));
     }
 
+    // Locked like the seller's own photo changes, so the two can't cross
+    @Override
+    @Transactional
+    public void deleteCarPhoto(String carId, String photoId) {
+        Car car = carRepository.findByIdForUpdate(carId)
+                .orElseThrow(() -> new NotFoundException("Car with the id: " + carId + " not found"));
+        carPhotoService.removePhoto(car, photoId);
+        log.info("admin {} deleted photo {} of car {} ({} {} {}, seller {})", adminName(), photoId, carId,
+                car.getYear(), forLog(car.getBrand()), forLog(car.getModel()), forLog(car.getCustomer().getName()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<AdminReportResponse> listReports(String status, AdminSearchRequest search) {
+        PageRequest pageRequest = PageRequest.of(search.getPage(), search.pageSize());
+        Page<Report> reports = "ALL".equalsIgnoreCase(status)
+                ? reportRepository.findAllByOrderByCreatedAtDescIdAsc(pageRequest)
+                : reportRepository.findByStatusOrderByCreatedAtDescIdAsc(parseStatus(status), pageRequest);
+        Map<String, List<String>> photoIds = photoIdsByCar(reports.getContent());
+        List<AdminReportResponse> items = reports.getContent().stream()
+                .map(report -> mapReport(report, photoIds))
+                .toList();
+        return PageResponse.of(items, search.getPage(), search.pageSize(), reports.getTotalElements());
+    }
+
+    @Override
+    @Transactional
+    public AdminReportResponse resolveReport(String id) {
+        return handleReport(id, ReportStatus.RESOLVED);
+    }
+
+    @Override
+    @Transactional
+    public AdminReportResponse dismissReport(String id) {
+        return handleReport(id, ReportStatus.DISMISSED);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public AdminStatsResponse getStats() {
         return new AdminStatsResponse(accountRepository.count(), customerRepository.count(), carRepository.count(),
-                accountRepository.countByBlockedTrue());
+                accountRepository.countByBlockedTrue(), reportRepository.countByStatus(ReportStatus.OPEN));
+    }
+
+    // Records which admin decided and when. A handled report can be handled again, for example to resolve one
+    // that was dismissed by mistake.
+    private AdminReportResponse handleReport(String id, ReportStatus status) {
+        Report report = reportRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Report with the id: " + id + " not found"));
+        report.setStatus(status);
+        report.setHandledBy(accountRepository.getReferenceById(securityContext.getPrincipal().getAccountId()));
+        report.setHandledAt(Instant.now());
+        log.info("admin {} {} report {} (account {} reported account {})", adminName(),
+                status == ReportStatus.RESOLVED ? "resolved" : "dismissed", id,
+                report.getReporter() != null ? report.getReporter().getId() : "(deleted)", report.getReportedAccount().getId());
+        return mapReport(report, photoIdsByCar(List.of(report)));
+    }
+
+    private static ReportStatus parseStatus(String status) {
+        try {
+            return ReportStatus.valueOf(status.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown status: " + status);
+        }
+    }
+
+    // The photos of the reported cars, with one query, so an admin can remove one from the report itself
+    private Map<String, List<String>> photoIdsByCar(List<Report> reports) {
+        List<String> carIds = reports.stream().map(Report::getCar).filter(Objects::nonNull).map(Car::getId).distinct().toList();
+        Map<String, List<String>> photoIds = new HashMap<>();
+        if (!carIds.isEmpty()) {
+            for (CarPhotoRepository.PhotoRef photo : carPhotoRepository.findRefsByCarIds(carIds)) {
+                photoIds.computeIfAbsent(photo.getCarId(), carId -> new ArrayList<>()).add(photo.getId());
+            }
+        }
+        return photoIds;
+    }
+
+    private static AdminReportResponse mapReport(Report report, Map<String, List<String>> photoIds) {
+        AdminReportResponse response = new AdminReportResponse();
+        response.setId(report.getId());
+        response.setReason(report.getReason());
+        response.setDescription(report.getDescription());
+        response.setStatus(report.getStatus());
+        response.setCreatedAt(report.getCreatedAt());
+        Account reporter = report.getReporter();
+        if (reporter != null) {
+            response.setReporterAccountId(reporter.getId());
+            response.setReporterUsername(reporter.getUsername());
+            response.setReporterEmail(reporter.getEmail());
+        }
+        Account reported = report.getReportedAccount();
+        response.setReportedAccountId(reported.getId());
+        response.setReportedUsername(reported.getUsername());
+        response.setReportedEmail(reported.getEmail());
+        response.setReportedRole(reported.getRole());
+        response.setReportedBlocked(reported.isBlocked());
+        if (reported.getCustomer() != null) {
+            response.setReportedCustomerId(reported.getCustomer().getId());
+            response.setReportedSellerName(reported.getCustomer().getName());
+        }
+        response.setCarTitle(report.getCarTitle());
+        if (report.getCar() != null) {
+            response.setCarId(report.getCar().getId());
+            response.setCarPhotoIds(photoIds.getOrDefault(report.getCar().getId(), List.of()));
+        }
+        if (report.getHandledBy() != null) {
+            response.setHandledByUsername(report.getHandledBy().getUsername());
+        }
+        response.setHandledAt(report.getHandledAt());
+        return response;
     }
 
     private Account findAccount(String id) {

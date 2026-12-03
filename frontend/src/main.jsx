@@ -1,16 +1,23 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
-import {HashRouter} from 'react-router-dom';
+import {BrowserRouter} from 'react-router-dom';
 import App from './App.jsx';
 import {ToastProvider} from './components/Toast.jsx';
 import {LanguageProvider} from './i18n/LanguageContext.jsx';
 import {SessionProvider} from './session/SessionContext.jsx';
 import './styles.css';
 
-// HashRouter keeps page addresses after a # (like /#/cars), so Spring Boot only ever has to serve index.html
+// Addresses used to keep the page after a # (/#/cars/...). Links shared back then still work: the part after
+// the # becomes the address, before anything is drawn.
+if (window.location.hash.startsWith('#/')) {
+    window.history.replaceState(null, '', window.location.hash.slice(1));
+}
+
+// Real addresses (/cars/..., /sellers/...), which search engines can tell apart. Spring Boot answers each of
+// them with this page (see WebPageController), with a head describing that page.
 createRoot(document.getElementById('root')).render(
     <StrictMode>
-        <HashRouter>
+        <BrowserRouter>
             <LanguageProvider>
                 <ToastProvider>
                     <SessionProvider>
@@ -18,6 +25,6 @@ createRoot(document.getElementById('root')).render(
                     </SessionProvider>
                 </ToastProvider>
             </LanguageProvider>
-        </HashRouter>
+        </BrowserRouter>
     </StrictMode>,
 );

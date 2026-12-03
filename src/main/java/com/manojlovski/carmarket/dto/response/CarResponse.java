@@ -17,6 +17,9 @@ import java.util.List;
 public class CarResponse {
 
     private String id;
+    // The words in the car's page address, such as "volkswagen-golf-7-2018": the page is at
+    // /cars/{slug}-{id} (or /cars/{id} when the slug is empty)
+    private String slug;
 
     private String brand;
 
@@ -51,6 +54,8 @@ public class CarResponse {
 
     // Enough of the seller to show on a car card. Their phone and city are on their own page.
     private String sellerName;
+    // The words in the seller's page address: /sellers/{sellerSlug}-{customerId}
+    private String sellerSlug;
 
     private SellerType sellerType;
 

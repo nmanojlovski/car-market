@@ -52,7 +52,8 @@ The source is in `frontend/`:
 
 | Path | What's in it |
 |---|---|
-| `src/main.jsx`, `src/App.jsx` | Start-up and the list of pages (addresses look like `/#/cars`) |
+| `src/main.jsx`, `src/App.jsx` | Start-up and the list of pages (see [Addresses and search engines](#addresses-and-search-engines)) |
+| `src/paths.js` | The addresses of car and seller pages |
 | `src/pages/` | One component per page: cars for sale (with search), a car's own page, a seller's page, my listings, profile settings, login, sign-up |
 | `src/components/` | Shared pieces: top bar, car card, car and profile forms, language and theme switches |
 | `src/session/`, `src/api.js` | Logging in and calling the API |
@@ -62,7 +63,7 @@ The source is in `frontend/`:
 Anyone can browse and search the cars and open a car's page; listing and changing cars needs an account.
 The cars page shows the search box and the municipality filter, with the other filters behind "More filters"
 and the sort order above the results.
-Search filters are kept in the address (for example `/#/cars?brand=Audi&maxPrice=20000`), so a search can be
+Search filters are kept in the address (for example `/cars?brand=Audi&maxPrice=20000`), so a search can be
 bookmarked or shared.
 
 Every Maven build (`mvnw test`, `mvnw package`, `mvnw spring-boot:test-run` and so on) runs `npm install` and
@@ -73,15 +74,59 @@ While working on the page, run the backend as above and, in `frontend/`, run `np
 installed). Then open http://localhost:5173: changes show up instantly, and API calls go to the backend on
 port 8080. If you run the app from IntelliJ, run a Maven build once first so the page exists.
 
+## Addresses and search engines
+
+Every page has an address of its own, without a `#`, so search engines can find and show each car:
+
+| Address | Page |
+|---|---|
+| `/` | Home |
+| `/cars?brand=Audi&page=2` | Cars for sale, with the search in the address |
+| `/cars/volkswagen-golf-7-2018-<id>` | One car |
+| `/sellers/auto-plus-<id>` | One seller |
+| `/login`, `/signup`, `/my-cars`, `/settings`, `/admin` | Pages for your own account |
+
+The words in a car's address come from its brand, model and year, and in a seller's from their name
+(Cyrillic is written in Latin letters: "Ауто Плус" becomes `auto-plus`). Only the id at the end finds the car,
+so an address with old words (the seller changed the model) or none at all still works: the server sends it on
+to the current address with 301, and the page does the same for links followed inside it. Links from before,
+with `/#/` (like `/#/cars/<id>`), also still work: the page moves to the same address without the `#`.
+
+Spring Boot answers each of these addresses with the web page (`WebPageController`), with a head written for
+that page: its title and description, the canonical address, and link preview tags (Open Graph) with the
+car's first photo for Facebook, Viber and the like. A car's page also describes the car in
+[schema.org](https://schema.org/Car) terms, so search engines can show its price and details in their results.
+The texts are in Macedonian when the browser asks for Macedonian first, and in English otherwise, like the page.
+
+- Pages for your own account are marked `noindex`, so search engines leave them out.
+- A car or seller that doesn't exist, or whose seller is blocked, answers 404 with `noindex`, so search
+  engines drop it. So does any other address the site doesn't have; the page then shows "not found".
+- `/sitemap.xml` lists the home page, the cars page, and every car and seller visitors can see, with the date
+  each last changed. `/robots.txt` points search engines to it and keeps them out of the account pages.
+- Everything under `/` that is only read (`GET`) is open to everyone; `/api` and `/actuator` keep their own rules.
+
+Set `PUBLIC_URL` to the site's address as visitors see it, for example `https://carmarket.mk`. The canonical
+addresses, the sitemap and the link previews use it. Without it, each request's own address is used, which
+is right when you run the app on your computer, but not behind a proxy or load balancer.
+
+Once the site is online, add it to [Google Search Console](https://search.google.com/search-console) and
+[Bing Webmaster Tools](https://www.bing.com/webmasters) and submit `https://<your site>/sitemap.xml` there.
+That needs proving you own the domain, so it is a step for the site's owner.
+
+While working on the page with `npm run dev`, the addresses work the same, but the head is the plain one from
+`frontend/index.html`: the server writes the page's own head only when it serves the page itself.
+
 ## Admin
 
-Admins can remove anyone's listing and block users who misuse the site. They get an **Admin** link in the top
-bar, which opens a page with the numbers of accounts, sellers, listings and blocked accounts, and two lists,
-each with a search box and page numbers:
+Admins can remove anyone's listing or photo, block users who misuse the site, and handle what users report
+(see [Reports](#reports)). They get an **Admin** link in the top bar, which opens a page with the numbers of
+accounts, sellers, listings, blocked accounts and open reports, and three lists with page numbers:
 
-- **Listings:** every car, blocked sellers' ones too, with a button to delete it with its photos.
+- **Listings:** every car, blocked sellers' ones too, with a button to delete it with its photos, and
+  **Photos (N)**, which shows its photos with an × on each to delete one an admin finds inappropriate.
 - **Users:** every account, with buttons to block or unblock it. Admin accounts can't be blocked, so they
   have no buttons.
+- **Reports:** see [Reports](#reports) below.
 
 A blocked account can't log in; the page tells it "This account has been blocked". Its cars and seller page
 disappear for everyone except admins: they are missing from the search, and their pages answer 404. Nothing is
@@ -121,9 +166,41 @@ shape as `GET /api/cars`.
 | PUT | `/api/admin/accounts/{id}/unblock` | Unblock an account |
 | GET | `/api/admin/cars` | Every listing, blocked sellers' ones too, as in `GET /api/cars`, each with `sellerBlocked` (on the admin page: "Hidden: seller blocked"). `q` matches the brand, model, description or seller name |
 | DELETE | `/api/admin/cars/{id}` | Delete anyone's listing with its photos |
-| GET | `/api/admin/stats` | `accounts`, `sellers`, `listings` and `blockedAccounts` |
+| GET | `/api/admin/stats` | `accounts`, `sellers`, `listings`, `blockedAccounts` and `openReports` |
 
 `GET /api/accounts/me` includes the account's `role` (`USER` or `ADMIN`).
+
+## Reports
+
+Logged-in users can report a listing (**Report this listing** on the car's page) or a seller (**Report this
+seller** on the seller's page) for one of these reasons: abuse or offensive behaviour (`ABUSE`), wrong or false
+information (`WRONG_INFO`), wrong or inappropriate photos (`WRONG_PHOTOS`), a suspected scam (`FRAUD`), spam or a
+duplicate listing (`SPAM`), already sold or not available (`SOLD`), or something else (`OTHER`, which needs a
+description). A description of up to 1000 characters is optional for the others. Visitors are asked to log in
+first. Users can't report themselves, and can't report the same listing or seller again while their first
+report is still open.
+
+Admins are told inside the app: while reports wait, the **Admin** link in the top bar shows how many (checked
+when the page changes and every minute) and opens the **Reports** tab. Each report shows who reported whom
+(username, email and seller page of both), which listing, the reason and the description. From there an admin
+can open the listing, look through its photos and delete one, block the reported user, and mark the report
+**Resolved** (something was done) or **Dismissed** (nothing was wrong). The tab shows open reports first; the
+buttons above the list show resolved, dismissed or all reports, with who handled each and when.
+
+The reported seller is never told who reported them. A report stays when the reporter deletes their account
+(it then says "Deleted account") or when the listing is deleted (it keeps the car's name); it is deleted with
+the reported account. New reports and every admin action on them are logged at `info` level with account ids,
+for example `account ab12... reported account cd34... (WRONG_PHOTOS) about car ef56...`.
+
+There is no email: the app has no mail server.
+
+| Method | Path | Who can call it | What it does |
+|---|---|---|---|
+| POST | `/api/reports` | logged-in users | Report `carId` or `sellerId` (one of them) with a `reason` and an optional `description` (required for `OTHER`). Answers 201; 400 for yourself, 404 for a car or seller that doesn't exist, 409 when you already have an open report about it |
+| GET | `/api/admin/reports` | admins | Reports, newest first, one page at a time like the other admin lists. `status` is `OPEN` (the default), `RESOLVED`, `DISMISSED` or `ALL`. Each has the reporter's and reported account's `…AccountId`, `…Username` and `…Email`, the reported account's `reportedRole`, `reportedBlocked`, `reportedCustomerId` and `reportedSellerName`, the car's `carId`, `carTitle` and `carPhotoIds`, and `reason`, `description`, `status`, `createdAt`, `handledByUsername` and `handledAt` |
+| PUT | `/api/admin/reports/{id}/resolve` | admins | Mark it resolved |
+| PUT | `/api/admin/reports/{id}/dismiss` | admins | Mark it dismissed |
+| DELETE | `/api/admin/cars/{carId}/photos/{photoId}` | admins | Delete one photo of anyone's listing, even its last one: the listing then shows a drawing until the seller adds a photo |
 
 ## API
 
@@ -153,8 +230,9 @@ with your username or email, and your password.
 `municipality` (where the car is sold: one of the 80 municipalities of North Macedonia, such as `CENTAR`,
 `BITOLA` or `OHRID`; the full list is in `Municipality.java`) are required; `engineSize` (cm³), `power` (hp)
 and `description` are optional. Responses also include
-`photoIds`, in display order (the first is the cover photo), and the seller's `customerId`, `sellerName` and
-`sellerType`.
+`photoIds`, in display order (the first is the cover photo), the seller's `customerId`, `sellerName`,
+`sellerType` and `sellerSlug`, and `slug`: the words in the car page's address (see
+[Addresses and search engines](#addresses-and-search-engines)). A seller profile comes with its `slug` too.
 
 **Photos:** every car has at least one and at most 10; JPEG, PNG or WebP, at most 5 MB each. They are stored
 in the database. Listing or changing a car together with its photos happens all at once: if anything is
@@ -187,7 +265,7 @@ The answer is one page, with the totals for every page:
 ```
 
 A page past the end has an empty `items` list rather than being an error. The web page counts pages from 1 in
-its address (`/#/cars?fuelType=DIESEL&page=3`) and leaves `page` out on the first one.
+its address (`/cars?fuelType=DIESEL&page=3`) and leaves `page` out on the first one.
 
 Errors come back with the matching status: 400 for invalid input (with the failing fields listed),
 401 when not logged in, 403 when changing something that isn't yours, 404 when it doesn't exist,

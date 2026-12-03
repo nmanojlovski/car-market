@@ -41,8 +41,8 @@ export default function App() {
                     <Route path="/login" element={<GuestOnly><LoginPage/></GuestOnly>}/>
                     <Route path="/signup" element={<GuestOnly><SignupPage/></GuestOnly>}/>
                     <Route path="/cars" element={<CarsPage/>}/>
-                    <Route path="/cars/:id" element={<CarDetailsPage/>}/>
-                    <Route path="/sellers/:id" element={<SellerPage/>}/>
+                    <Route path="/cars/:key" element={<CarDetailsPage/>}/>
+                    <Route path="/sellers/:key" element={<SellerPage/>}/>
                     <Route path="/my-cars" element={<RequireLogin><MyCarsPage/></RequireLogin>}/>
                     <Route path="/settings/:section?" element={<RequireLogin><SettingsPage/></RequireLogin>}/>
                     <Route path="/admin/:tab?" element={<RequireAdmin><AdminPage/></RequireAdmin>}/>

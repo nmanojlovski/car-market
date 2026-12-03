@@ -16,5 +16,9 @@ public interface CarPhotoService {
     // already checked that the car belongs to the logged-in user.
     void changePhotos(Car car, List<String> removePhotoIds, List<MultipartFile> newPhotos);
 
+    // Removes one photo of the car without checking who asks, and even if it is the car's last one: for an admin
+    // taking down an inappropriate photo. AdminServiceImpl is the caller, behind the admin-only /api/admin/**.
+    void removePhoto(Car car, String photoId);
+
     CarPhoto getPhoto(String photoId);
 }

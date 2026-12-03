@@ -125,7 +125,8 @@ export function LanguageProvider({children}) {
         const validationMessage = control => {
             const validity = control.validity;
             if (validity.valueMissing) {
-                return t(control.tagName === 'SELECT' ? 'validation.choose' : 'validation.required');
+                const isChoice = control.tagName === 'SELECT' || control.type === 'radio';
+                return t(isChoice ? 'validation.choose' : 'validation.required');
             }
             if (validity.typeMismatch) {
                 return t('validation.email');

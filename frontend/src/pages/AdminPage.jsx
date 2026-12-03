@@ -1,31 +1,60 @@
-import {useRef, useState} from 'react';
+import {useCallback, useRef, useState} from 'react';
 import {Link, Navigate, NavLink, useParams, useSearchParams} from 'react-router-dom';
 import CarArt from '../components/CarArt.jsx';
 import Pagination, {usePageParam, useStayWithinPages} from '../components/Pagination.jsx';
 import {LoadError, Loading, PageHeader} from '../components/PageParts.jsx';
 import {useToast} from '../components/Toast.jsx';
-import {useDebouncedParam, useLoad, useTitle} from '../hooks.js';
+import {ADMIN_CHANGED} from '../constants.js';
+import {useDebouncedParam, useLoad, useTitle, withParam} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
+import {carPath, sellerPath} from '../paths.js';
 import {photoUrl} from '../photos.js';
 import {useSession} from '../session/SessionContext.jsx';
 
-// The two lists, each at its own address so it can be linked to
+// The three lists, each at its own address so it can be linked to
 const TABS = [
     {id: 'listings', path: '/admin', label: 'admin.listings'},
     {id: 'users', path: '/admin/users', label: 'admin.users'},
+    {id: 'reports', path: '/admin/reports', label: 'admin.reports'},
 ];
 
-// The query the admin lists send: the search text and the page (from 0 for the API)
-function listQuery(searchParams, page) {
+// Which reports the Reports tab shows; the first is the default
+const REPORT_FILTERS = ['OPEN', 'RESOLVED', 'DISMISSED', 'ALL'];
+
+// The query an admin list sends: the parameters named (search text, report status...) and the page (from 0
+// for the API)
+function listQuery(searchParams, names, page) {
     const params = new URLSearchParams();
-    const q = searchParams.get('q');
-    if (q) {
-        params.set('q', q);
+    for (const name of names) {
+        const value = searchParams.get(name);
+        if (value) {
+            params.set(name, value);
+        }
     }
     if (page > 1) {
         params.set('page', String(page - 1));
     }
     return params.toString();
+}
+
+// Runs an admin action, shows what went wrong if it fails, and says which item is busy meanwhile
+function useAdminAction() {
+    const {describeError} = useLanguage();
+    const toast = useToast();
+    const [busyId, setBusyId] = useState(null);
+    const run = useCallback(async (id, action) => {
+        setBusyId(id);
+        try {
+            await action();
+        } catch (caught) {
+            if (!caught.lostLogin) {
+                toast(describeError(caught));
+            }
+        } finally {
+            setBusyId(null);
+        }
+    }, [describeError, toast]);
+    return [busyId, run];
 }
 
 function Stats({stats}) {
@@ -35,15 +64,22 @@ function Stats({stats}) {
         ['sellers', stats?.sellers],
         ['listings', stats?.listings],
         ['blocked', stats?.blockedAccounts],
+        ['reports', stats?.openReports],
     ];
     return (
         <section className="admin-stats" aria-label={t('admin.stats.label')}>
-            {tiles.map(([key, value]) => (
-                <div key={key} className={`stat ${key === 'blocked' && value > 0 ? 'warning' : ''}`}>
-                    <span className="stat-value">{value === undefined ? '–' : formatNumber(value)}</span>
-                    <span className="stat-label">{t(`admin.stats.${key}`)}</span>
-                </div>
-            ))}
+            {tiles.map(([key, value]) => {
+                const tile = (
+                    <>
+                        <span className="stat-value">{value === undefined ? '–' : formatNumber(value)}</span>
+                        <span className="stat-label">{t(`admin.stats.${key}`)}</span>
+                    </>
+                );
+                const warning = (key === 'blocked' || key === 'reports') && value > 0;
+                return key === 'reports'
+                    ? <Link key={key} to="/admin/reports" className={`stat stat-link ${warning ? 'warning' : ''}`}>{tile}</Link>
+                    : <div key={key} className={`stat ${warning ? 'warning' : ''}`}>{tile}</div>;
+            })}
         </section>
     );
 }
@@ -60,44 +96,94 @@ function SearchBox({placeholder}) {
     );
 }
 
-// One page of an admin list, from the API address given, kept in step with ?q= and ?page= in the address
-function useAdminList(path) {
+// One page of an admin list, from the API address given, kept in step with the address's parameters named
+// and ?page=
+function useAdminList(path, names = ['q']) {
     const {api} = useSession();
     const [searchParams] = useSearchParams();
     const [page, setPage] = usePageParam();
-    const query = listQuery(searchParams, page);
+    const query = listQuery(searchParams, names, page);
     const result = useLoad(() => api('GET', query ? `${path}?${query}` : path), [query]);
     useStayWithinPages(result.data, page, setPage);
     return {...result, page, setPage};
 }
 
-// Every listing, blocked sellers' ones too, newest first, each with a button to delete it
+// A listing's photos, each with an × that removes it, for a photo an admin finds inappropriate. The last one
+// can go too: the listing then shows a drawing until the seller adds a photo.
+function AdminPhotos({carId, carName, photoIds, onDeleted}) {
+    const {t} = useLanguage();
+    const {api} = useSession();
+    const toast = useToast();
+    const [deletingId, run] = useAdminAction();
+
+    function remove(photoId, index) {
+        const confirmKey = photoIds.length === 1 ? 'admin.photoDeleteLastConfirm' : 'admin.photoDeleteConfirm';
+        if (!window.confirm(t(confirmKey, {number: index + 1, car: carName}))) {
+            return;
+        }
+        run(photoId, async () => {
+            await api('DELETE', `/api/admin/cars/${carId}/photos/${photoId}`);
+            toast(t('admin.photoDeleted'));
+            onDeleted();
+        });
+    }
+
+    if (!photoIds.length) {
+        return <p className="admin-photos-empty muted">{t('admin.noPhotos')}</p>;
+    }
+    return (
+        <ul className="admin-photos" aria-label={t('admin.photosOf', {car: carName})}>
+            {photoIds.map((photoId, index) => (
+                <li key={photoId} className={deletingId === photoId ? 'deleting' : ''}>
+                    <a href={photoUrl(photoId)} target="_blank" rel="noreferrer" title={t('admin.photoOpen')}>
+                        <img src={photoUrl(photoId)} alt={t('admin.photoNumber', {number: index + 1})} loading="lazy"/>
+                    </a>
+                    <button type="button" className="admin-photo-delete" disabled={deletingId !== null}
+                            aria-label={t('admin.photoDelete', {number: index + 1})} title={t('admin.photoDelete', {number: index + 1})}
+                            onClick={() => remove(photoId, index)}>
+                        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none"
+                             stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
+                            <path d="M6 6l12 12M18 6L6 18"/>
+                        </svg>
+                    </button>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+// "Photos (3)", which opens or closes the listing's photos below the row
+function PhotosToggle({count, open, onToggle}) {
+    const {t} = useLanguage();
+    return (
+        <button type="button" className="button small secondary" aria-expanded={open} onClick={onToggle}>
+            {t('admin.photos', {count})}
+        </button>
+    );
+}
+
+// Every listing, blocked sellers' ones too, newest first, each with its photos to look through and a button
+// to delete it
 function ListingsTab({onChange}) {
-    const {t, formatPrice, formatDate, formatNumber, describeError} = useLanguage();
+    const {t, formatPrice, formatDate, formatNumber} = useLanguage();
     const {api} = useSession();
     const toast = useToast();
     const listTop = useRef(null);
-    const [deletingId, setDeletingId] = useState(null);
+    const [openPhotosId, setOpenPhotosId] = useState(null);
+    const [deletingId, run] = useAdminAction();
     const {data, error, reload, page, setPage} = useAdminList('/api/admin/cars');
 
-    async function deleteCar(car) {
+    function deleteCar(car) {
         const name = `${car.year} ${car.brand} ${car.model}`;
         if (!window.confirm(t('admin.deleteConfirm', {car: name, seller: car.sellerName}))) {
             return;
         }
-        setDeletingId(car.id);
-        try {
+        run(car.id, async () => {
             await api('DELETE', `/api/admin/cars/${car.id}`);
             toast(t('admin.deleted'));
             reload();
             onChange();
-        } catch (caught) {
-            if (!caught.lostLogin) {
-                toast(describeError(caught));
-            }
-        } finally {
-            setDeletingId(null);
-        }
+        });
     }
 
     let list;
@@ -111,33 +197,46 @@ function ListingsTab({onChange}) {
         list = (
             <>
                 <ul className="admin-list">
-                    {data.items.map(car => (
-                        <li key={car.id} className={`admin-row ${car.sellerBlocked ? 'blocked' : ''}`}>
-                            <Link className="admin-thumb" to={`/cars/${car.id}`} aria-label={`${car.brand} ${car.model}`}>
-                                {car.photoIds?.length
-                                    ? <img src={photoUrl(car.photoIds[0])} alt="" loading="lazy"/>
-                                    : <CarArt color={car.color}/>}
-                            </Link>
-                            <div className="admin-row-main">
-                                <span className="admin-row-title">
-                                    <Link to={`/cars/${car.id}`}>{car.year} {car.brand} {car.model}</Link>
-                                    {car.sellerBlocked && <span className="badge danger">{t('admin.hiddenBadge')}</span>}
-                                </span>
-                                <span className="price admin-price">{formatPrice(car.price, car.currency)}</span>
-                                <span className="admin-row-meta">
-                                    <Link className="seller-link" to={`/sellers/${car.customerId}`}>{car.sellerName}</Link>
-                                    {' · '}
-                                    {t('details.listed', {date: formatDate(car.createdAt)})}
-                                </span>
-                            </div>
-                            <div className="admin-row-actions">
-                                <button type="button" className="button small danger" disabled={deletingId === car.id}
-                                        onClick={() => deleteCar(car)}>
-                                    {t('delete')}
-                                </button>
-                            </div>
-                        </li>
-                    ))}
+                    {data.items.map(car => {
+                        const name = `${car.year} ${car.brand} ${car.model}`;
+                        const photoIds = car.photoIds ?? [];
+                        const photosOpen = openPhotosId === car.id;
+                        return (
+                            <li key={car.id} className={`admin-row ${car.sellerBlocked ? 'blocked' : ''}`}>
+                                <Link className="admin-thumb" to={carPath(car)} aria-label={`${car.brand} ${car.model}`}>
+                                    {photoIds.length
+                                        ? <img src={photoUrl(photoIds[0])} alt="" loading="lazy"/>
+                                        : <CarArt color={car.color}/>}
+                                </Link>
+                                <div className="admin-row-main">
+                                    <span className="admin-row-title">
+                                        <Link to={carPath(car)}>{name}</Link>
+                                        {car.sellerBlocked && <span className="badge danger">{t('admin.hiddenBadge')}</span>}
+                                    </span>
+                                    <span className="price admin-price">{formatPrice(car.price, car.currency)}</span>
+                                    <span className="admin-row-meta">
+                                        <Link className="seller-link" to={sellerPath(car.customerId, car.sellerSlug)}>{car.sellerName}</Link>
+                                        {' · '}
+                                        {t('details.listed', {date: formatDate(car.createdAt)})}
+                                    </span>
+                                </div>
+                                <div className="admin-row-actions">
+                                    <PhotosToggle count={photoIds.length} open={photosOpen}
+                                                  onToggle={() => setOpenPhotosId(photosOpen ? null : car.id)}/>
+                                    <button type="button" className="button small danger" disabled={deletingId === car.id}
+                                            onClick={() => deleteCar(car)}>
+                                        {t('delete')}
+                                    </button>
+                                </div>
+                                {photosOpen && (
+                                    <div className="admin-row-extra">
+                                        <AdminPhotos carId={car.id} carName={name} photoIds={photoIds}
+                                                     onDeleted={reload}/>
+                                    </div>
+                                )}
+                            </li>
+                        );
+                    })}
                 </ul>
                 <Pagination page={page} totalPages={data.totalPages} onChange={setPage} scrollTo={listTop}/>
             </>
@@ -158,31 +257,24 @@ function ListingsTab({onChange}) {
 // Every account, newest first, with Block or Unblock. Admin accounts can't be blocked, so they get no Block button
 // (only Unblock, for an account blocked before it was made an admin).
 function UsersTab({onChange}) {
-    const {t, formatDate, formatNumber, describeError} = useLanguage();
+    const {t, formatDate, formatNumber} = useLanguage();
     const {api} = useSession();
     const toast = useToast();
     const listTop = useRef(null);
-    const [changingId, setChangingId] = useState(null);
+    const [changingId, run] = useAdminAction();
     const {data, error, reload, page, setPage} = useAdminList('/api/admin/accounts');
 
-    async function setBlocked(account, block) {
+    function setBlocked(account, block) {
         const confirmText = t(block ? 'admin.blockConfirm' : 'admin.unblockConfirm', {name: account.username});
         if (!window.confirm(confirmText)) {
             return;
         }
-        setChangingId(account.id);
-        try {
+        run(account.id, async () => {
             await api('PUT', `/api/admin/accounts/${account.id}/${block ? 'block' : 'unblock'}`);
             toast(t(block ? 'admin.blockedToast' : 'admin.unblockedToast', {name: account.username}));
             reload();
             onChange();
-        } catch (caught) {
-            if (!caught.lostLogin) {
-                toast(describeError(caught));
-            }
-        } finally {
-            setChangingId(null);
-        }
+        });
     }
 
     let list;
@@ -209,7 +301,7 @@ function UsersTab({onChange}) {
                                 <span className="admin-row-meta">
                                     {account.customerId ? (
                                         <>
-                                            <Link className="seller-link" to={`/sellers/${account.customerId}`}>
+                                            <Link className="seller-link" to={sellerPath(account.customerId)}>
                                                 {account.sellerName}
                                             </Link>
                                             {' · '}
@@ -253,7 +345,191 @@ function UsersTab({onChange}) {
     );
 }
 
-// The admin page: the numbers at the top, then Listings and Users. Only admins reach it (see App.jsx);
+// An account in a report: the username with its email, and its seller page when it has one
+function ReportAccount({username, email, customerId, sellerName, children}) {
+    const {t} = useLanguage();
+    if (!username) {
+        return <span className="muted">{t('admin.reportDeletedAccount')}</span>;
+    }
+    return (
+        <span className="report-account">
+            <span className="report-account-name"><strong>{username}</strong>{children}</span>
+            <span className="admin-row-meta">
+                {email}
+                {customerId && (
+                    <>
+                        {' · '}
+                        <Link className="seller-link" to={sellerPath(customerId)}>{sellerName}</Link>
+                    </>
+                )}
+            </span>
+        </span>
+    );
+}
+
+// The reports users sent, newest first: who reported whom, about which listing and why. From each one an admin
+// can look through the listing's photos and remove one, block the reported user, and mark the report resolved
+// (something was done) or dismissed (nothing was wrong).
+function ReportsTab({onChange}) {
+    const {t, formatDate, formatNumber} = useLanguage();
+    const {api} = useSession();
+    const toast = useToast();
+    const listTop = useRef(null);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const [openPhotosId, setOpenPhotosId] = useState(null);
+    const [busyId, run] = useAdminAction();
+    const status = REPORT_FILTERS.includes(searchParams.get('status')) ? searchParams.get('status') : 'OPEN';
+    const {data, error, reload, page, setPage} = useAdminList('/api/admin/reports', ['status']);
+
+    function chooseStatus(value) {
+        setSearchParams(previous => withParam(previous, 'status', value === 'OPEN' ? '' : value));
+    }
+
+    function handle(report, action) {
+        run(report.id, async () => {
+            await api('PUT', `/api/admin/reports/${report.id}/${action}`);
+            toast(t(action === 'resolve' ? 'admin.reportResolved' : 'admin.reportDismissed'));
+            reload();
+            onChange();
+        });
+    }
+
+    function setBlocked(report, block) {
+        const name = report.reportedUsername;
+        if (!window.confirm(t(block ? 'admin.blockConfirm' : 'admin.unblockConfirm', {name}))) {
+            return;
+        }
+        run(report.id, async () => {
+            await api('PUT', `/api/admin/accounts/${report.reportedAccountId}/${block ? 'block' : 'unblock'}`);
+            toast(t(block ? 'admin.blockedToast' : 'admin.unblockedToast', {name}));
+            reload();
+            onChange();
+        });
+    }
+
+    let list;
+    if (error) {
+        list = <LoadError error={error}/>;
+    } else if (!data) {
+        list = <Loading/>;
+    } else if (!data.items.length) {
+        list = <div className="empty"><p>{t(status === 'OPEN' ? 'admin.noOpenReports' : 'admin.noReports')}</p></div>;
+    } else {
+        list = (
+            <>
+                <ul className="admin-list">
+                    {data.items.map(report => {
+                        const photoIds = report.carPhotoIds ?? [];
+                        const photosOpen = openPhotosId === report.id;
+                        const busy = busyId === report.id;
+                        return (
+                            <li key={report.id} className={`admin-row report-row ${report.status === 'OPEN' ? 'open' : ''}`}>
+                                <div className="admin-row-main">
+                                    <span className="admin-row-title report-title">
+                                        <span className="badge danger report-reason-badge">{t(`report.reason.${report.reason}`)}</span>
+                                        {report.status !== 'OPEN' && (
+                                            <span className={`badge report-status ${report.status.toLowerCase()}`}>
+                                                {t(`admin.reportStatus.${report.status}`)}
+                                            </span>
+                                        )}
+                                        <span className="report-date">{formatDate(report.createdAt)}</span>
+                                    </span>
+                                    <dl className="report-facts">
+                                        <dt>{t('admin.reportFrom')}</dt>
+                                        <dd>
+                                            <ReportAccount username={report.reporterUsername} email={report.reporterEmail}/>
+                                        </dd>
+                                        <dt>{t('admin.reportAbout')}</dt>
+                                        <dd>
+                                            <ReportAccount username={report.reportedUsername} email={report.reportedEmail}
+                                                           customerId={report.reportedCustomerId}
+                                                           sellerName={report.reportedSellerName}>
+                                                {report.reportedRole === 'ADMIN' && <span className="badge">{t('admin.adminBadge')}</span>}
+                                                {report.reportedBlocked && <span className="badge danger">{t('admin.blockedBadge')}</span>}
+                                            </ReportAccount>
+                                        </dd>
+                                        <dt>{t('admin.reportListing')}</dt>
+                                        <dd>
+                                            {report.carId
+                                                ? <Link to={carPath({id: report.carId})}>{report.carTitle}</Link>
+                                                : report.carTitle
+                                                    ? <span className="muted">{t('admin.reportCarDeleted', {car: report.carTitle})}</span>
+                                                    : <span className="muted">{t('admin.reportWholeSeller')}</span>}
+                                        </dd>
+                                    </dl>
+                                    {report.description && <blockquote className="report-description">{report.description}</blockquote>}
+                                    {report.handledAt && (
+                                        <span className="admin-row-meta">
+                                            {t(report.status === 'RESOLVED' ? 'admin.reportResolvedBy' : 'admin.reportDismissedBy', {
+                                                name: report.handledByUsername ?? t('admin.reportDeletedAccount'),
+                                                date: formatDate(report.handledAt),
+                                            })}
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="admin-row-actions report-actions">
+                                    {report.status === 'OPEN' && (
+                                        <>
+                                            <button type="button" className="button small" disabled={busy}
+                                                    onClick={() => handle(report, 'resolve')}>
+                                                {t('admin.resolve')}
+                                            </button>
+                                            <button type="button" className="button small secondary" disabled={busy}
+                                                    onClick={() => handle(report, 'dismiss')}>
+                                                {t('admin.dismiss')}
+                                            </button>
+                                        </>
+                                    )}
+                                    {report.carId && (
+                                        <PhotosToggle count={photoIds.length} open={photosOpen}
+                                                      onToggle={() => setOpenPhotosId(photosOpen ? null : report.id)}/>
+                                    )}
+                                    {report.reportedBlocked ? (
+                                        <button type="button" className="button small secondary" disabled={busy}
+                                                onClick={() => setBlocked(report, false)}>
+                                            {t('admin.unblock')}
+                                        </button>
+                                    ) : report.reportedRole !== 'ADMIN' && (
+                                        <button type="button" className="button small danger" disabled={busy}
+                                                onClick={() => setBlocked(report, true)}>
+                                            {t('admin.block')}
+                                        </button>
+                                    )}
+                                </div>
+                                {photosOpen && (
+                                    <div className="admin-row-extra">
+                                        <AdminPhotos carId={report.carId} carName={report.carTitle} photoIds={photoIds}
+                                                     onDeleted={reload}/>
+                                    </div>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+                <Pagination page={page} totalPages={data.totalPages} onChange={setPage} scrollTo={listTop}/>
+            </>
+        );
+    }
+
+    return (
+        <section aria-label={t('admin.reports')}>
+            <div className="report-filters" role="group" aria-label={t('admin.reportFilter')}>
+                {REPORT_FILTERS.map(value => (
+                    <button key={value} type="button" aria-pressed={status === value}
+                            className={`filter-pill ${status === value ? 'active' : ''}`} onClick={() => chooseStatus(value)}>
+                        {t(`admin.reportFilter.${value}`)}
+                    </button>
+                ))}
+            </div>
+            <p className="admin-count" ref={listTop}>
+                {data && t('admin.reportsCount', {count: data.totalItems, number: formatNumber(data.totalItems)})}
+            </p>
+            {list}
+        </section>
+    );
+}
+
+// The admin page: the numbers at the top, then Listings, Users and Reports. Only admins reach it (see App.jsx);
 // the API checks that too, for every request.
 export default function AdminPage() {
     const {t} = useLanguage();
@@ -261,9 +537,26 @@ export default function AdminPage() {
     const {tab = 'listings'} = useParams();
     useTitle('title.admin');
     const stats = useLoad(() => api('GET', '/api/admin/stats'));
+    const reloadStats = stats.reload;
+
+    // Something changed: the numbers on top, and the open-reports count in the top bar
+    const onChange = useCallback(() => {
+        reloadStats();
+        window.dispatchEvent(new Event(ADMIN_CHANGED));
+    }, [reloadStats]);
 
     if (!TABS.some(candidate => candidate.id === tab)) {
         return <Navigate to="/admin" replace/>;
+    }
+
+    const openReports = stats.data?.openReports ?? 0;
+    let content;
+    if (tab === 'users') {
+        content = <UsersTab key="users" onChange={onChange}/>;
+    } else if (tab === 'reports') {
+        content = <ReportsTab key="reports" onChange={onChange}/>;
+    } else {
+        content = <ListingsTab key="listings" onChange={onChange}/>;
     }
 
     return (
@@ -271,11 +564,19 @@ export default function AdminPage() {
             <PageHeader eyebrow={t('admin.eyebrow')} title={t('admin.title')}/>
             {stats.error ? <LoadError error={stats.error}/> : <Stats stats={stats.data}/>}
             <nav className="admin-tabs" aria-label={t('admin.tabs')}>
-                {TABS.map(({id, path, label}) => <NavLink key={id} to={path} end>{t(label)}</NavLink>)}
+                {TABS.map(({id, path, label}) => (
+                    <NavLink key={id} to={path} end>
+                        {t(label)}
+                        {id === 'reports' && openReports > 0 && (
+                            <span className="count-badge" title={t('nav.openReports', {count: openReports})}>
+                                <span aria-hidden="true">{openReports > 99 ? '99+' : openReports}</span>
+                                <span className="visually-hidden">{t('nav.openReports', {count: openReports})}</span>
+                            </span>
+                        )}
+                    </NavLink>
+                ))}
             </nav>
-            {tab === 'listings'
-                ? <ListingsTab key="listings" onChange={stats.reload}/>
-                : <UsersTab key="users" onChange={stats.reload}/>}
+            {content}
         </>
     );
 }

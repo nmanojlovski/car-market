@@ -19,6 +19,8 @@ public interface AccountRepository extends JpaRepository<Account, String> {
 
     List<Account> findAllByEmailIgnoreCase(String email);
 
+    Optional<Account> findByCustomerId(String customerId);
+
     // Whether the account owning this seller profile is blocked, which hides the profile and its cars
     boolean existsByCustomerIdAndBlockedTrue(String customerId);
 

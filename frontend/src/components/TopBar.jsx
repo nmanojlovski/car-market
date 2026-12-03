@@ -1,4 +1,6 @@
-import {Link, NavLink} from 'react-router-dom';
+import {useEffect, useState} from 'react';
+import {Link, NavLink, useLocation} from 'react-router-dom';
+import {ADMIN_CHANGED} from '../constants.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
 import {useSession} from '../session/SessionContext.jsx';
 import LanguageSwitch from './LanguageSwitch.jsx';
@@ -21,10 +23,44 @@ function BrandLogo() {
     );
 }
 
+// How many reports wait for an admin. Checked when the page changes, every minute, and right after an admin
+// handles a report, so a new report shows up in the top bar without a reload. Nothing is asked for other users.
+function useOpenReports(isAdmin) {
+    const {api} = useSession();
+    const {pathname} = useLocation();
+    const [count, setCount] = useState(0);
+
+    useEffect(() => {
+        if (!isAdmin) {
+            return undefined;
+        }
+        let current = true;
+        const load = () => {
+            if (!document.hidden) {
+                api('GET', '/api/admin/stats').then(stats => current && setCount(stats.openReports), () => {
+                });
+            }
+        };
+        load();
+        const timer = setInterval(load, 60_000);
+        window.addEventListener(ADMIN_CHANGED, load);
+        return () => {
+            current = false;
+            clearInterval(timer);
+            window.removeEventListener(ADMIN_CHANGED, load);
+        };
+    }, [isAdmin, pathname, api]);
+
+    return isAdmin ? count : 0;
+}
+
 export default function TopBar() {
     const {session, logout} = useSession();
     const {t} = useLanguage();
     const toast = useToast();
+    const {pathname} = useLocation();
+    const isAdmin = session?.account?.role === 'ADMIN';
+    const openReports = useOpenReports(isAdmin);
 
     // The account's username, even when the user logged in with their email
     const shownName = session?.account?.username ?? session?.username ?? '';
@@ -46,7 +82,20 @@ export default function TopBar() {
                         <NavLink to="/cars">{t('nav.browse')}</NavLink>
                         <NavLink to="/my-cars">{t('nav.myCars')}</NavLink>
                         <NavLink to="/settings">{t('nav.settings')}</NavLink>
-                        {session.account?.role === 'ADMIN' && <NavLink to="/admin">{t('nav.admin')}</NavLink>}
+                        {/* With reports waiting, the link opens them and shows how many there are */}
+                        {isAdmin && (
+                            <Link to={openReports > 0 ? '/admin/reports' : '/admin'}
+                                  className={`nav-admin ${pathname.startsWith('/admin') ? 'active' : ''}`}
+                                  aria-current={pathname.startsWith('/admin') ? 'page' : undefined}>
+                                {t('nav.admin')}
+                                {openReports > 0 && (
+                                    <span className="count-badge" title={t('nav.openReports', {count: openReports})}>
+                                        <span aria-hidden="true">{openReports > 99 ? '99+' : openReports}</span>
+                                        <span className="visually-hidden">{t('nav.openReports', {count: openReports})}</span>
+                                    </span>
+                                )}
+                            </Link>
+                        )}
                         <Link className="nav-user" to="/settings" title={t('nav.loggedInAs', {name: shownName})}>
                             <span className="avatar">{shownName.charAt(0)}</span>
                             <span className="nav-username">{shownName}</span>

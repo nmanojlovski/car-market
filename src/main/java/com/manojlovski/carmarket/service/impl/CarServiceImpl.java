@@ -17,6 +17,7 @@ import com.manojlovski.carmarket.repository.CarSearchRepository;
 import com.manojlovski.carmarket.repository.CustomerRepository;
 import com.manojlovski.carmarket.service.CarPhotoService;
 import com.manojlovski.carmarket.service.CarService;
+import com.manojlovski.carmarket.web.Slugs;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -197,6 +198,7 @@ public class CarServiceImpl implements CarService {
     private CarResponse mapToCarResponse(Car car, List<String> photoIds) {
         CarResponse carResponse = new CarResponse();
         carResponse.setId(car.getId());
+        carResponse.setSlug(Slugs.carSlug(car.getBrand(), car.getModel(), car.getYear()));
         carResponse.setBrand(car.getBrand());
         carResponse.setModel(car.getModel());
         carResponse.setYear(car.getYear());
@@ -213,6 +215,7 @@ public class CarServiceImpl implements CarService {
         carResponse.setPhotoIds(photoIds);
         carResponse.setCustomerId(car.getCustomer().getId());
         carResponse.setSellerName(car.getCustomer().getName());
+        carResponse.setSellerSlug(Slugs.sellerSlug(car.getCustomer().getName()));
         carResponse.setSellerType(car.getCustomer().getSellerType());
         carResponse.setCreatedAt(car.getCreatedAt());
         carResponse.setUpdatedAt(car.getUpdatedAt());

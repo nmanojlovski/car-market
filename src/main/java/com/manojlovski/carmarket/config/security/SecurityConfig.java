@@ -47,7 +47,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         // Admins only: 401 when not logged in, 403 for everyone else
                         .requestMatchers(SecurityPatterns.ADMIN).hasRole(Role.ADMIN.name())
-                        .requestMatchers(HttpMethod.GET, SecurityPatterns.WEB_APP).permitAll()
+                        .requestMatchers(SecurityPatterns::isWebPage).permitAll()
                         .requestMatchers(HttpMethod.GET, SecurityPatterns.PUBLIC_READ).permitAll()
                         .requestMatchers(HttpMethod.POST, SecurityPatterns.ACCOUNT).permitAll()
                         .requestMatchers(SecurityPatterns.ALL).authenticated())

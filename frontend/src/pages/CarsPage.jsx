@@ -40,7 +40,7 @@ function SlidersIcon() {
 
 // The seller as a car card shows them: name and type come with each car; phone and city are on their page
 function sellerOf(car) {
-    return {id: car.customerId, name: car.sellerName, sellerType: car.sellerType};
+    return {id: car.customerId, name: car.sellerName, slug: car.sellerSlug, sellerType: car.sellerType};
 }
 
 // Every car for sale, 20 to a page, with search, filters and sorting. Anyone can browse; no login needed.
