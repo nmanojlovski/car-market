@@ -1,6 +1,7 @@
 package com.manojlovski.carmarket.dto.request;
 
 import jakarta.validation.constraints.Email;
+import com.manojlovski.carmarket.config.validation.MaxBytes;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -15,14 +16,16 @@ public class AccountRequest {
     @Size(max = 40)
     private String username;
 
+    // Can't be changed after signing up (checked in AccountServiceImpl). 254 characters is the most an email
+    // address can have.
     @NotBlank
     @Email
-    @Size(max = 40)
+    @Size(max = 254)
     private String email;
 
-    // BCrypt rejects passwords longer than 72 bytes
+    // BCrypt rejects passwords longer than 72 bytes, and a Cyrillic letter takes 2
     @NotBlank
-    @Size(max = 72)
+    @MaxBytes(value = 72, message = "is too long: at most 72 Latin or 36 Cyrillic letters")
     private String password;
 
 }

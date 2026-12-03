@@ -35,6 +35,7 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional
     public CustomerResponse createCustomer(CustomerRequest customerRequest) {
+        securityContext.requireVerifiedEmail();
         Account account = findCurrentAccount();
         if (account.getCustomer() != null) {
             throw new ConflictException("Account with the id: " + account.getId() + " already has a customer associated with it.");

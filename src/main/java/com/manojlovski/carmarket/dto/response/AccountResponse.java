@@ -20,6 +20,9 @@ public class AccountResponse {
 
     private Role role;
 
+    // False until the email is confirmed; such accounts are deleted 2 hours after createdAt
+    private boolean emailVerified;
+
     private Instant createdAt;
 
     private Instant updatedAt;

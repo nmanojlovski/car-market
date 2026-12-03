@@ -39,6 +39,7 @@ public class ReportServiceImpl implements ReportService {
     @Override
     @Transactional
     public ReportResponse createReport(ReportRequest request) {
+        securityContext.requireVerifiedEmail();
         boolean aboutCar = StringUtils.hasText(request.getCarId());
         if (aboutCar == StringUtils.hasText(request.getSellerId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Report either a car or a seller");

@@ -77,6 +77,8 @@ export default function ReportButton({target, label, title}) {
     const toast = useToast();
     const navigate = useNavigate();
     const [open, setOpen] = useState(false);
+    // Reporting needs a confirmed email; the button stays visible but says so instead of opening the dialog
+    const unconfirmed = session?.account?.emailVerified === false;
 
     function start() {
         if (!session) {
@@ -84,12 +86,17 @@ export default function ReportButton({target, label, title}) {
             navigate('/login');
             return;
         }
+        if (unconfirmed) {
+            toast(t('verify.toReport'));
+            return;
+        }
         setOpen(true);
     }
 
     return (
         <>
-            <button type="button" className="link-button report-button" onClick={start}>
+            <button type="button" className="link-button report-button" onClick={start}
+                    aria-disabled={unconfirmed || undefined} title={unconfirmed ? t('verify.toReport') : undefined}>
                 <FlagIcon/>{label}
             </button>
             {open && <ReportDialog target={target} title={title} onClose={() => setOpen(false)}/>}

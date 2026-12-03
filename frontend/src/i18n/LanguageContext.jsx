@@ -1,5 +1,5 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
-import {ApiError, isBlockedError} from '../api.js';
+import {ApiError, isBlockedError, setRequestLanguage} from '../api.js';
 import {cityName, cityOptions, municipalityName, municipalityOptions} from '../municipalities.js';
 import {COLOR_NAMES, MK_API_MESSAGES, MK_VALIDATION_MESSAGES, TRANSLATIONS} from './translations.js';
 
@@ -63,13 +63,18 @@ function translateWith(language, patterns, message) {
 }
 
 export function LanguageProvider({children}) {
-    const [language, setLanguageState] = useState(initialLanguage);
+    const [language, setLanguageState] = useState(() => {
+        const language = initialLanguage();
+        setRequestLanguage(language);
+        return language;
+    });
 
     useEffect(() => {
         document.documentElement.lang = language;
     }, [language]);
 
     const setLanguage = useCallback(code => {
+        setRequestLanguage(code);
         setLanguageState(code);
         try {
             localStorage.setItem(LANGUAGE_KEY, code);
@@ -108,8 +113,11 @@ export function LanguageProvider({children}) {
             if (status === 401) {
                 return t(isBlockedError(error) ? 'error.blocked' : 'error.wrongLogin');
             }
+            // Our own messages are shown (translated); Spring's (e.g. for JSON it can't read) are not
             if (status === 400) {
-                return t('error.invalidInput');
+                return body?.message && MK_API_MESSAGES.some(([pattern]) => pattern.test(body.message))
+                    ? translateWith(language, MK_API_MESSAGES, body.message)
+                    : t('error.invalidInput');
             }
             // Spring's own answer when the role is missing, without a message of ours
             if (status === 403 && (!body?.message || body.message === 'Forbidden')) {

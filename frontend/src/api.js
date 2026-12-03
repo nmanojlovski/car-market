@@ -16,6 +16,14 @@ export function isBlockedError(error) {
     return error instanceof ApiError && error.status === 401 && error.body?.message === BLOCKED_MESSAGE;
 }
 
+// The language chosen on the page ('en' or 'mk'), sent with every request, so that emails the server sends
+// because of it (confirming the email, a new password) are in the same language. Set by LanguageProvider.
+let requestLanguage = 'en';
+
+export function setRequestLanguage(language) {
+    requestLanguage = language;
+}
+
 function basicAuth({username, password}) {
     const bytes = new TextEncoder().encode(`${username}:${password}`);
     return 'Basic ' + btoa(String.fromCharCode(...bytes));
@@ -26,7 +34,7 @@ function basicAuth({username, password}) {
 export async function request(method, path, body, credentials) {
     // X-Requested-With makes Spring Security answer a failed login with a plain 401
     // instead of a WWW-Authenticate challenge, which would pop up the browser's own login box
-    const headers = {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'};
+    const headers = {'Accept': 'application/json', 'Accept-Language': requestLanguage, 'X-Requested-With': 'XMLHttpRequest'};
     if (credentials) {
         headers.Authorization = basicAuth(credentials);
     }

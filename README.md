@@ -43,7 +43,8 @@ log in (with your username or email; you then land on
 the home page, the same one visitors see), browse all cars with their sellers, open a seller's own page
 (by clicking their name) with their public details and every car they sell, list, edit
 and delete your cars, and, on one "Profile settings" page, edit the seller details buyers see, change your
-login and password, or delete your seller profile or account. A flag switch in the top bar changes the
+username and password, or delete your seller profile or account. New accounts confirm their email first, and a
+forgotten password can be replaced by email (see [Email](#email)). A flag switch in the top bar changes the
 language between English and Macedonian, and a moon/sun switch next to it changes between the dark theme
 (black, orange and red) and a light one (white and orange); both choices are remembered by the browser. It talks to the API below, logging in
 with HTTP Basic auth; your username and password are kept for the browser tab until you log out or close it.
@@ -142,7 +143,8 @@ never change the role. The first admin is made by hand in the database, for an a
 UPDATE account SET role = 'ADMIN' WHERE username = '...';
 ```
 
-The new admin then reloads the page (or logs out and in again) to see the Admin link. To take the role away
+Confirm the account's email first: unconfirmed accounts can't sell or report (admins are never deleted for
+it, though). The new admin then reloads the page (or logs out and in again) to see the Admin link. To take the role away
 again, set `role = 'USER'`: the server refuses that account's admin requests at once, and its admin page and
 link disappear on the next reload or admin request. Further admins are made the same way.
 
@@ -192,7 +194,7 @@ The reported seller is never told who reported them. A report stays when the rep
 the reported account. New reports and every admin action on them are logged at `info` level with account ids,
 for example `account ab12... reported account cd34... (WRONG_PHOTOS) about car ef56...`.
 
-There is no email: the app has no mail server.
+Admins aren't emailed about reports: the app only emails people about their own account (see [Email](#email)).
 
 | Method | Path | Who can call it | What it does |
 |---|---|---|---|
@@ -202,6 +204,70 @@ There is no email: the app has no mail server.
 | PUT | `/api/admin/reports/{id}/dismiss` | admins | Mark it dismissed |
 | DELETE | `/api/admin/cars/{carId}/photos/{photoId}` | admins | Delete one photo of anyone's listing, even its last one: the listing then shows a drawing until the seller adds a photo |
 
+## Email
+
+The app sends three emails, in Macedonian or English (whichever the page was set to when the email was asked
+for), as plain text and simple HTML:
+
+- **Confirm your email**, when signing up. New accounts are logged in straight away and can look around and see
+  their settings, but can't make a seller profile, list a car or report anyone until they open the link
+  (the API answers 403 `Confirm your email first`). A bar at the top of every page says where the link went,
+  how long is left, and has **Send again**. Accounts that aren't confirmed within **2 hours** of signing up
+  are deleted (every 10 minutes, `UnverifiedAccountCleanup`; never admins or accounts with a seller profile),
+  so nobody can hold on to someone else's email. The link works until then, even one sent again later, and
+  **Send again** stops once the time is up. Opening the link again after confirming just says the email is
+  confirmed. The bar notices when you confirm in another tab (the link opens one) as soon as you come back.
+- **Choose a new password**, from **Forgot your password?** on the login page. The link works for **1 hour**.
+  The page answers the same whether or not the email has an account, so it can't be used to find out who has
+  signed up; blocked accounts get no email. Choosing a new password also confirms the email, since the link
+  reached it.
+- **Your password was changed**, after that, with a link to ask for a new one in case it wasn't you.
+
+Each link works once, and a new link replaces the earlier unused ones (which then answer like used ones). Each account gets at most one email a
+minute and 5 a day of each kind (429 otherwise). The links carry a random 256-bit token; the database only
+keeps its SHA-256 hash (table `email_token`, migration V10), and rows are deleted after 7 days. The pages
+the links open (`/verify-email`, `/reset-password`) only act when a button is pressed, because mail apps and
+virus scanners open links in emails by themselves.
+
+The email can't be changed after signing up (otherwise someone could confirm a real address and swap it for
+any other); the settings page shows it read-only. Emails are kept in lower case, so `Ana@Gmail.com` and
+`ana@gmail.com` are one account, and may be up to 254 characters long. Accounts from before all this count as
+confirmed.
+
+Emails are sent after the change behind them is saved, in the background, so a slow or broken mail server
+never holds up or fails a sign-up; a failed email is logged and the user can ask for another one.
+
+| Method | Path | Who can call it | What it does |
+|---|---|---|---|
+| POST | `/api/accounts/verify-email` | anyone | `{"token": "…"}` from the link. 200 with `alreadyVerified` (true if the email was already confirmed, whatever the state of the link); 400 `This link is not valid`, `This link has already been used, or a newer one was sent` or `This link has expired` |
+| POST | `/api/accounts/me/resend-verification` | logged-in users | A new link. 204; 409 if the email is already confirmed or the 2 hours are up; 429 within a minute of the last one or after 5 today |
+| POST | `/api/accounts/forgot-password` | anyone | `{"email": "…"}`. Always 204 |
+| POST | `/api/accounts/reset-password` | anyone | `{"token": "…", "password": "…"}` (the same password rules as signing up: at most 72 bytes, so 72 Latin or 36 Cyrillic letters). 204; 400 like `verify-email` |
+
+Accounts (`GET /api/accounts/me` and the others) include `emailVerified`. Signing up with an email that an
+unconfirmed account holds answers 409, telling the owner to check their inbox or use forgot password.
+`PUT /api/accounts/{id}` with a different email answers 400.
+
+### Settings
+
+| Environment variable | What it is |
+|---|---|
+| `MAIL_PASSWORD` | The Resend API key. Without it, emails are only written to the log (`Email to … (not sent, no MAIL_PASSWORD)`), which is how it works locally and in the tests: open the link from there |
+| `MAIL_FROM` | The sender, `Car Market <no-reply@mail.mycars.mk>` by default |
+| `PUBLIC_URL` | The site's address, which every link in the emails starts with. Required when `MAIL_PASSWORD` is set: the app doesn't start without it. Links never use the address a request names, so a forged `Host` header can't point a real email at another site |
+
+Emails go through [Resend](https://resend.com) over SMTP (`smtp.resend.com`, port 465, user `resend`), with
+Spring's own mail support and no Resend library, so another provider is only a matter of changing the
+`spring.mail.*` settings. To set Resend up:
+
+1. In Resend, add the domain `mail.mycars.mk` in the **EU** region.
+2. Resend shows the DNS records to add, exactly as they must be typed: SPF (usually an `MX` and a `TXT` record
+   on `send.mail`) and DKIM (a `TXT` record on `resend._domainkey.mail`). Add them in Cloudflare with the proxy
+   off (**DNS only**, grey cloud), then press **Verify** in Resend.
+3. Add a DMARC record in Cloudflare: `TXT` named `_dmarc.mail.mycars.mk` with `v=DMARC1; p=none;`.
+4. Create an API key with **Sending access** only, for that domain. Set it as `MAIL_PASSWORD` where the app
+   runs, never in a file in git.
+
 ## API
 
 Reading cars, sellers and photos is open to everyone. Everything else, except sign-up, uses HTTP Basic auth
@@ -209,9 +275,9 @@ with your username or email, and your password.
 
 | Method | Path | Who can call it | What it does |
 |---|---|---|---|
-| POST | `/api/accounts` | anyone | Sign up with `username` (which can't contain `@`), `email` and `password` |
+| POST | `/api/accounts` | anyone | Sign up with `username` (which can't contain `@`), `email` (kept in lower case) and `password`. Sends a link to confirm the email (see [Email](#email)) |
 | GET | `/api/accounts/me` | logged-in users | Your own account |
-| GET, PUT, DELETE | `/api/accounts/{id}` | that account only | Read, change or delete your account. Deleting it also deletes your seller profile and cars |
+| GET, PUT, DELETE | `/api/accounts/{id}` | that account only | Read, change or delete your account. The email can't change. Deleting it also deletes your seller profile and cars |
 | GET | `/api/customers/{id}` | anyone | One seller's profile |
 | GET | `/api/customers` | logged-in users | All seller profiles (not public, so nobody can collect every seller's phone number at once) |
 | POST | `/api/customers` | logged-in users | Create your seller profile: `name`, `sellerType` (`INDIVIDUAL` or `COMPANY`), and optionally `phone` and `city` (roughly where the seller is: `SKOPJE` or one of the municipalities outside Skopje, listed in `City.java`) |
@@ -268,9 +334,10 @@ A page past the end has an empty `items` list rather than being an error. The we
 its address (`/cars?fuelType=DIESEL&page=3`) and leaves `page` out on the first one.
 
 Errors come back with the matching status: 400 for invalid input (with the failing fields listed),
-401 when not logged in, 403 when changing something that isn't yours, 404 when it doesn't exist,
-409 for a taken username or email, too many photos or removing a car's last photo, 413 for a photo or an
-upload that is too large, and 415 for a file that isn't a supported image.
+401 when not logged in, 403 when changing something that isn't yours or selling before confirming your
+email, 404 when it doesn't exist, 409 for a taken username or email, too many photos or removing a car's last
+photo, 413 for a photo or an upload that is too large, 415 for a file that isn't a supported image, and 429
+for asking for too many emails.
 
 ### Breaking API changes
 
@@ -282,6 +349,8 @@ Clients written for the earlier API need these changes:
   photo in parts named `files`.
 - Seller profiles have a `city` instead of an `address`.
 - `GET /api/customers`, the list of all sellers, needs a login; `GET /api/customers/{id}` stays public.
+- New accounts must confirm their email before `POST /api/customers`, `POST /api/cars` and `POST /api/reports`
+  (403 until then), and `PUT /api/accounts/{id}` no longer changes the email.
 
 Usernames can no longer contain `@`. Accounts made before that rule keep theirs, and logging in with
 something that contains `@` looks for a matching email first.

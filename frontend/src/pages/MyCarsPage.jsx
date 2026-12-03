@@ -12,7 +12,7 @@ import {useSession} from '../session/SessionContext.jsx';
 // The cars you are selling: list a new one, edit or delete your listings
 export default function MyCarsPage() {
     const {t, describeError} = useLanguage();
-    const {api, refreshAccount} = useSession();
+    const {session, api, refreshAccount} = useSession();
     const toast = useToast();
     // undefined: no form open, null: listing a new car, a car: editing that car
     const [editing, setEditing] = useState(undefined);
@@ -81,10 +81,18 @@ export default function MyCarsPage() {
         return (
             <>
                 <PageHeader title={t('myCars.title')}/>
-                <div className="empty">
-                    <p>{t('myCars.needProfile')}</p>
-                    <Link className="button" to="/settings">{t('myCars.createProfile')}</Link>
-                </div>
+                {session?.account?.emailVerified === false ? (
+                    // Selling needs a confirmed email; the bar at the top sends a new link
+                    <div className="empty">
+                        <p>{t('verify.toSell')}</p>
+                        <button type="button" className="button" disabled>{t('myCars.createProfile')}</button>
+                    </div>
+                ) : (
+                    <div className="empty">
+                        <p>{t('myCars.needProfile')}</p>
+                        <Link className="button" to="/settings">{t('myCars.createProfile')}</Link>
+                    </div>
+                )}
             </>
         );
     }

@@ -16,4 +16,6 @@ public class Principal {
     private String username;
 
     private String customerId;
+
+    private boolean emailVerified;
 }

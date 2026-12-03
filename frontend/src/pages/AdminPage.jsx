@@ -296,6 +296,7 @@ function UsersTab({onChange}) {
                                     {account.username}
                                     {account.role === 'ADMIN' && <span className="badge">{t('admin.adminBadge')}</span>}
                                     {account.blocked && <span className="badge danger">{t('admin.blockedBadge')}</span>}
+                                    {!account.emailVerified && <span className="badge muted">{t('admin.unverifiedBadge')}</span>}
                                 </span>
                                 <span className="admin-row-meta">{account.email}</span>
                                 <span className="admin-row-meta">

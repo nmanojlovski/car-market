@@ -17,8 +17,15 @@ public class Account extends BaseModel {
     @Column(nullable = false, unique = true)
     private String username;
 
+    // Kept in lower case (see AccountServiceImpl), and never changed after signing up: otherwise someone could
+    // confirm a real address and then swap it for any other
     @Column(nullable = false, unique = true)
     private String email;
+
+    // False until the owner opens the link sent to their email. Until then they can look around but not sell or
+    // report, and the account is deleted 2 hours after signing up (see UnverifiedAccountCleanup).
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified;
 
     @Column(nullable = false)
     private String password;

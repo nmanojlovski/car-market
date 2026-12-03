@@ -1,15 +1,19 @@
 import {Navigate, Route, Routes} from 'react-router-dom';
 import TopBar from './components/TopBar.jsx';
+import VerifyBanner from './components/VerifyBanner.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import CarDetailsPage from './pages/CarDetailsPage.jsx';
 import CarsPage from './pages/CarsPage.jsx';
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MyCarsPage from './pages/MyCarsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import SellerPage from './pages/SellerPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import SignupPage from './pages/SignupPage.jsx';
+import VerifyEmailPage from './pages/VerifyEmailPage.jsx';
 import {useSession} from './session/SessionContext.jsx';
 
 // Pages that need a login send everyone else to the login screen
@@ -35,11 +39,16 @@ export default function App() {
     return (
         <>
             <TopBar/>
+            <VerifyBanner/>
             <main>
                 <Routes>
                     <Route path="/" element={<HomePage/>}/>
                     <Route path="/login" element={<GuestOnly><LoginPage/></GuestOnly>}/>
                     <Route path="/signup" element={<GuestOnly><SignupPage/></GuestOnly>}/>
+                    {/* Opened from links in emails, logged in or not (see the server's SecurityPatterns.ACCOUNT) */}
+                    <Route path="/verify-email" element={<VerifyEmailPage/>}/>
+                    <Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
+                    <Route path="/reset-password" element={<ResetPasswordPage/>}/>
                     <Route path="/cars" element={<CarsPage/>}/>
                     <Route path="/cars/:key" element={<CarDetailsPage/>}/>
                     <Route path="/sellers/:key" element={<SellerPage/>}/>

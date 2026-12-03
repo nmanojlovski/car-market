@@ -32,6 +32,7 @@ export default function LoginPage() {
                 <Field label={t('login.password')}>
                     <input name="password" type="password" required autoComplete="current-password"/>
                 </Field>
+                <Link className="text-link forgot-link" to="/forgot-password">{t('login.forgot')}</Link>
                 <div className="form-actions">
                     <SubmitButton>{t('login.submit')}</SubmitButton>
                     <span className="muted">{t('login.noAccount')}<Link to="/signup">{t('login.signupLink')}</Link></span>

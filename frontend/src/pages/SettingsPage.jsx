@@ -73,7 +73,7 @@ function SectionHead({title, intro, visibility}) {
 // The seller details buyers see next to every car: create them, or change them
 function PublicSection({customer, reload}) {
     const {t} = useLanguage();
-    const {api, refreshAccount} = useSession();
+    const {session, api, refreshAccount} = useSession();
     const toast = useToast();
     const navigate = useNavigate();
 
@@ -90,6 +90,9 @@ function PublicSection({customer, reload}) {
                     toast(t('profile.saved'));
                     reload();
                 }}/>
+            ) : session.account.emailVerified === false ? (
+                // The API refuses a seller profile until the email is confirmed
+                <div className="notice info">{t('verify.toSell')}</div>
             ) : (
                 <CustomerForm key="new" submitLabel={t('profile.create')} onSubmit={async values => {
                     await api('POST', '/api/customers', values);
@@ -112,8 +115,9 @@ function LoginSection() {
     // Read from the session, so a change shows straight after saving
     const account = session.account;
 
-    async function saveAccount({username, email, password}) {
-        const updated = await api('PUT', `/api/accounts/${account.id}`, {username, email, password});
+    // The email can't be changed (the server refuses), so it is sent back as it is
+    async function saveAccount({username, password}) {
+        const updated = await api('PUT', `/api/accounts/${account.id}`, {username, email: account.email, password});
         setSession({username, password, account: updated});
         toast(t('account.updated'));
         setFormVersion(version => version + 1);
@@ -128,8 +132,9 @@ function LoginSection() {
                 <Field label={t('login.username')} required>
                     <input name="username" required maxLength={40} autoComplete="username" defaultValue={account.username}/>
                 </Field>
-                <Field label={t('signup.email')} required>
-                    <input name="email" type="email" required maxLength={40} autoComplete="email" defaultValue={account.email}/>
+                <Field label={t('signup.email')}
+                       hint={t(account.emailVerified === false ? 'account.emailUnconfirmed' : 'account.emailFixed')}>
+                    <input type="email" readOnly value={account.email}/>
                 </Field>
                 <Field label={t('login.password')} hint={t('account.passwordHint')} required>
                     <input name="password" type="password" required maxLength={72} autoComplete="new-password"/>

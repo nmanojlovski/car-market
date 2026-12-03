@@ -61,6 +61,7 @@ public class CarServiceImpl implements CarService {
     @Transactional
     @Override
     public CarResponse createCar(CarRequest carRequest, List<MultipartFile> photos) {
+        securityContext.requireVerifiedEmail();
         String customerId = securityContext.getPrincipal().getCustomerId();
         if (customerId == null) {
             throw new ConflictException("Create a customer profile before listing a car");

@@ -7,7 +7,9 @@ import org.springframework.http.HttpMethod;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class SecurityPatterns {
-    public static final String[] ACCOUNT = { "/api/accounts" };
+    // Signing up, and the three things people do from a link in an email, which they may open logged out
+    public static final String[] ACCOUNT = { "/api/accounts", "/api/accounts/verify-email",
+            "/api/accounts/forgot-password", "/api/accounts/reset-password" };
     // Removing listings, blocking users and the numbers for the admin page: admins only
     public static final String[] ADMIN = { "/api/admin/**" };
     // Anyone may look at cars, one seller at a time, and photos; changing anything still needs a login.
