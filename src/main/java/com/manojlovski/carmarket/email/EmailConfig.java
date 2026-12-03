@@ -21,7 +21,13 @@ public class EmailConfig {
                                    @Value("${app.mail-from}") String from,
                                    ObjectProvider<JavaMailSender> mailSender, PublicUrl publicUrl) {
         if (!StringUtils.hasText(password)) {
-            log.info("No MAIL_PASSWORD set: emails are written to the log instead of being sent");
+            // With the site's address set this is most likely a server where MAIL_PASSWORD was forgotten: nobody
+            // gets their emails, and working links end up in the log
+            if (publicUrl.configured().isPresent()) {
+                log.warn("PUBLIC_URL is set but MAIL_PASSWORD isn't: emails are NOT sent, only written to the log");
+            } else {
+                log.info("No MAIL_PASSWORD set: emails are written to the log instead of being sent");
+            }
             return new LoggingEmailSender();
         }
         if (publicUrl.configured().isEmpty()) {

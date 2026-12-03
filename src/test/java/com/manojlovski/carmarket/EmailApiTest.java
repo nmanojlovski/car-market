@@ -70,12 +70,12 @@ class EmailApiTest extends IntegrationTest {
     private int port;
 
     @Test
-    void signingUpSendsALinkThatConfirmsTheEmailOnce(CapturedOutput output) {
+    void signingUpSendsALinkThatConfirmsTheEmail(CapturedOutput output) {
         User user = signUpUnverified();
         assertThat(me(user).isEmailVerified()).isFalse();
 
         String email = awaitEmail(output, emailOf(user), "Confirm your email", 1);
-        assertThat(email).contains("Hi " + user.username()).contains("The link works for 2 hours")
+        assertThat(email).contains("Hi " + user.username()).contains("within 2 hours of signing up")
                 .contains("the account will be deleted");
         String token = token(email, "verify-email");
 
@@ -85,7 +85,10 @@ class EmailApiTest extends IntegrationTest {
         assertThat(verified.getBody().alreadyVerified()).isFalse();
         assertThat(me(user).isEmailVerified()).isTrue();
 
-        assertError(verify(token), BAD_REQUEST, AccountEmailServiceImpl.LINK_USED);
+        // Opening it again later only says the email is confirmed
+        ResponseEntity<Map> again = verify(token);
+        assertThat(again.getStatusCode()).isEqualTo(OK);
+        assertThat(again.getBody()).containsEntry("alreadyVerified", true);
         assertError(verify("not-a-real-token"), BAD_REQUEST, AccountEmailServiceImpl.LINK_INVALID);
         assertError(verify(""), BAD_REQUEST, null);
     }
@@ -126,6 +129,44 @@ class EmailApiTest extends IntegrationTest {
         String last = token(awaitEmail(output, address, "Confirm your email", 5), "verify-email");
         assertThat(verify(last).getStatusCode()).isEqualTo(OK);
         assertError(resend(user), CONFLICT, "Your email is already confirmed");
+    }
+
+    @Test
+    void aLinkSentLateEndsWithTheAccountAndNoneIsSentOnceTheTimeIsUp(CapturedOutput output) {
+        User user = signUpUnverified();
+        awaitEmail(output, emailOf(user), "Confirm your email", 1);
+        Instant signedUp = Instant.now().minus(Duration.ofMinutes(110));
+        setSignedUp(user, signedUp);
+        oneMinuteLater(user);
+
+        // 10 minutes before the account is deleted: the new link ends then too, not 2 hours from now
+        assertThat(resend(user).getStatusCode()).isEqualTo(NO_CONTENT);
+        EmailToken newest = emailTokenRepository.findFirstByAccountIdAndPurposeOrderByCreatedAtDesc(
+                user.accountId(), EmailTokenPurpose.VERIFY_EMAIL).orElseThrow();
+        assertThat(Duration.between(newest.getExpiresAt(), signedUp.plus(Duration.ofHours(2))).abs())
+                .isLessThan(Duration.ofSeconds(1));
+
+        setSignedUp(user, Instant.now().minus(Duration.ofHours(2)).minusSeconds(1));
+        oneMinuteLater(user);
+        assertError(resend(user), CONFLICT, AccountEmailServiceImpl.CONFIRM_TIME_UP);
+    }
+
+    @Test
+    void passwordsMayHaveAtMost72Bytes(CapturedOutput output) {
+        // 42 Cyrillic letters are 84 bytes, more than BCrypt takes (it would throw, answering 500)
+        String tooLong = "лозинка".repeat(6);
+        String username = "bytes-" + UUID.randomUUID().toString().substring(0, 8);
+        ResponseEntity<Map> signup = rest.postForEntity("/api/accounts",
+                Map.of("username", username, "email", username + "@example.com", "password", tooLong), Map.class);
+        assertError(signup, BAD_REQUEST, null);
+        assertThat(signup.getBody().toString()).contains("at most 72 Latin or 36 Cyrillic letters");
+
+        User user = signUp();
+        forgot(emailOf(user));
+        String token = token(awaitEmail(output, emailOf(user), "Choose a new Car Market password", 1), "reset-password");
+        assertError(reset(token, tooLong), BAD_REQUEST, null);
+        // 36 Cyrillic letters are 72 bytes, which is fine
+        assertThat(reset(token, "лозинка".repeat(5) + "а").getStatusCode()).isEqualTo(NO_CONTENT);
     }
 
     @Test
@@ -297,7 +338,7 @@ class EmailApiTest extends IntegrationTest {
                 .getStatusCode()).isEqualTo(CREATED);
 
         String email = awaitEmail(output, username + "@example.com", "Потврди ја е-поштата", 1);
-        assertThat(email).contains("Здраво " + username).contains("Линкот важи 2 часа");
+        assertThat(email).contains("Здраво " + username).contains("во рок од 2 часа од регистрацијата");
     }
 
     // ---------- Helpers ----------
@@ -332,6 +373,12 @@ class EmailApiTest extends IntegrationTest {
         if (message != null) {
             assertThat(response.getBody()).containsEntry("message", message);
         }
+    }
+
+    private void setSignedUp(User user, Instant when) {
+        Account account = accountRepository.findById(user.accountId()).orElseThrow();
+        account.setCreatedAt(when);
+        accountRepository.save(account);
     }
 
     // Moves the account's email links a minute into the past, as if a minute had gone by

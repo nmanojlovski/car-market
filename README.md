@@ -214,14 +214,16 @@ for), as plain text and simple HTML:
   (the API answers 403 `Confirm your email first`). A bar at the top of every page says where the link went,
   how long is left, and has **Send again**. Accounts that aren't confirmed within **2 hours** of signing up
   are deleted (every 10 minutes, `UnverifiedAccountCleanup`; never admins or accounts with a seller profile),
-  so nobody can hold on to someone else's email. That is also how long the link works.
+  so nobody can hold on to someone else's email. The link works until then, even one sent again later, and
+  **Send again** stops once the time is up. Opening the link again after confirming just says the email is
+  confirmed. The bar notices when you confirm in another tab (the link opens one) as soon as you come back.
 - **Choose a new password**, from **Forgot your password?** on the login page. The link works for **1 hour**.
   The page answers the same whether or not the email has an account, so it can't be used to find out who has
   signed up; blocked accounts get no email. Choosing a new password also confirms the email, since the link
   reached it.
 - **Your password was changed**, after that, with a link to ask for a new one in case it wasn't you.
 
-Each link works once, and a new link replaces the earlier unused ones. Each account gets at most one email a
+Each link works once, and a new link replaces the earlier unused ones (which then answer like used ones). Each account gets at most one email a
 minute and 5 a day of each kind (429 otherwise). The links carry a random 256-bit token; the database only
 keeps its SHA-256 hash (table `email_token`, migration V10), and rows are deleted after 7 days. The pages
 the links open (`/verify-email`, `/reset-password`) only act when a button is pressed, because mail apps and
@@ -237,10 +239,10 @@ never holds up or fails a sign-up; a failed email is logged and the user can ask
 
 | Method | Path | Who can call it | What it does |
 |---|---|---|---|
-| POST | `/api/accounts/verify-email` | anyone | `{"token": "…"}` from the link. 200 with `alreadyVerified`; 400 `This link is not valid`, `This link has already been used` or `This link has expired` |
-| POST | `/api/accounts/me/resend-verification` | logged-in users | A new link. 204; 409 if the email is already confirmed; 429 within a minute of the last one or after 5 today |
+| POST | `/api/accounts/verify-email` | anyone | `{"token": "…"}` from the link. 200 with `alreadyVerified` (true if the email was already confirmed, whatever the state of the link); 400 `This link is not valid`, `This link has already been used, or a newer one was sent` or `This link has expired` |
+| POST | `/api/accounts/me/resend-verification` | logged-in users | A new link. 204; 409 if the email is already confirmed or the 2 hours are up; 429 within a minute of the last one or after 5 today |
 | POST | `/api/accounts/forgot-password` | anyone | `{"email": "…"}`. Always 204 |
-| POST | `/api/accounts/reset-password` | anyone | `{"token": "…", "password": "…"}` (the same password rules as signing up). 204; 400 like `verify-email` |
+| POST | `/api/accounts/reset-password` | anyone | `{"token": "…", "password": "…"}` (the same password rules as signing up: at most 72 bytes, so 72 Latin or 36 Cyrillic letters). 204; 400 like `verify-email` |
 
 Accounts (`GET /api/accounts/me` and the others) include `emailVerified`. Signing up with an email that an
 unconfirmed account holds answers 409, telling the owner to check their inbox or use forgot password.

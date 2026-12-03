@@ -24,8 +24,10 @@ public class EmailTemplates {
                             : "Confirm your email so you can list cars on Car Market.",
                     mk ? "Потврди ја е-поштата" : "Confirm my email",
                     links.verifyEmail(event.token()),
-                    List.of(mk ? "Линкот важи 2 часа. Ако не ја потврдиш е-поштата дотогаш, сметката ќе биде избришана."
-                                    : "The link works for 2 hours. If you don't confirm your email by then, the account will be deleted.",
+                    // True for a link sent again later as well: the account, and the link with it, ends 2 hours
+                    // after signing up
+                    List.of(mk ? "Потврди ја во рок од 2 часа од регистрацијата. Инаку сметката ќе биде избришана, а со неа и линкот."
+                                    : "Confirm it within 2 hours of signing up. Otherwise the account will be deleted, and this link with it.",
                             mk ? "Ако не си ти, игнорирај ја пораката." : "If this wasn't you, ignore this email."));
             case RESET_PASSWORD -> build(event, mk,
                     mk ? "Нова лозинка за Car Market" : "Choose a new Car Market password",

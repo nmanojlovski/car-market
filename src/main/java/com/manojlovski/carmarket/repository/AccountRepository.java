@@ -30,6 +30,12 @@ public interface AccountRepository extends JpaRepository<Account, String> {
     @Query("select a from Account a where a.id = :id")
     Optional<Account> findByIdForUpdate(@Param("id") String id);
 
+    // The account an emailed link belongs to, locked the same way, so two requests with one link can't both
+    // use it. The account is locked rather than the link, in the same order as when sending a link.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Account a where a.id = (select t.account.id from EmailToken t where t.tokenHash = :tokenHash)")
+    Optional<Account> findByEmailTokenForUpdate(@Param("tokenHash") String tokenHash);
+
     // Accounts whose email wasn't confirmed in time. Admins and accounts with a seller profile are never
     // deleted this way. Their email links go with them (ON DELETE CASCADE); reports they made stay.
     @Modifying

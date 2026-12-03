@@ -27,12 +27,35 @@ export default function VerifyBanner() {
         return () => clearInterval(timer);
     }, [unconfirmed]);
 
+    // The link in the email usually opens in a new tab, which isn't logged in, so confirming there doesn't reach
+    // this tab. The account is read again whenever the user comes back to it.
+    useEffect(() => {
+        if (!unconfirmed) {
+            return undefined;
+        }
+        let lastCheck = 0;
+        function check() {
+            if (document.visibilityState === 'visible' && Date.now() - lastCheck > 2000) {
+                lastCheck = Date.now();
+                refreshAccount().catch(() => {
+                });
+            }
+        }
+        window.addEventListener('focus', check);
+        document.addEventListener('visibilitychange', check);
+        return () => {
+            window.removeEventListener('focus', check);
+            document.removeEventListener('visibilitychange', check);
+        };
+    }, [unconfirmed, refreshAccount]);
+
     if (!unconfirmed) {
         return null;
     }
 
     const createdAt = new Date(account.createdAt).getTime();
     const minutesLeft = Math.ceil((createdAt + KEEP_UNCONFIRMED_MS - now) / 60000);
+    const timeIsUp = minutesLeft <= 0;
     const time = minutesLeft >= 60
         ? t('verify.hoursMinutes', {hours: Math.floor(minutesLeft / 60), minutes: minutesLeft % 60})
         : t('verify.minutes', {minutes: minutesLeft});
@@ -61,11 +84,14 @@ export default function VerifyBanner() {
     return (
         <div className="verify-banner" role="status">
             <p>
-                {t(minutesLeft > 0 ? 'verify.banner' : 'verify.bannerLate', {email: account.email, time})}
+                {t(timeIsUp ? 'verify.bannerLate' : 'verify.banner', {email: account.email, time})}
             </p>
-            <button type="button" className="button small secondary" disabled={secondsToWait > 0} onClick={resend}>
-                {secondsToWait > 0 ? t('verify.resendIn', {seconds: secondsToWait}) : t('verify.resend')}
-            </button>
+            {/* Once the time is up, a new link would end with the account (the server refuses one) */}
+            {!timeIsUp && (
+                <button type="button" className="button small secondary" disabled={secondsToWait > 0} onClick={resend}>
+                    {secondsToWait > 0 ? t('verify.resendIn', {seconds: secondsToWait}) : t('verify.resend')}
+                </button>
+            )}
         </div>
     );
 }
