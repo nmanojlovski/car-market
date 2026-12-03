@@ -43,6 +43,9 @@ public class SitemapController {
                 Disallow: /settings
                 Disallow: /login
                 Disallow: /signup
+                Disallow: /verify-email
+                Disallow: /forgot-password
+                Disallow: /reset-password
 
                 Sitemap: %s
                 """.formatted(publicUrl.of(request, "/sitemap.xml"));

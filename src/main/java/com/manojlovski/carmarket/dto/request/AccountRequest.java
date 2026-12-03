@@ -15,9 +15,11 @@ public class AccountRequest {
     @Size(max = 40)
     private String username;
 
+    // Can't be changed after signing up (checked in AccountServiceImpl). 254 characters is the most an email
+    // address can have.
     @NotBlank
     @Email
-    @Size(max = 40)
+    @Size(max = 254)
     private String email;
 
     // BCrypt rejects passwords longer than 72 bytes

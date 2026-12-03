@@ -93,7 +93,17 @@ public abstract class IntegrationTest {
         return user;
     }
 
+    // A new account with its email confirmed, as most tests need (selling and reporting require it)
     protected User signUp() {
+        User user = signUpUnverified();
+        Account account = accountRepository.findById(user.accountId()).orElseThrow();
+        account.setEmailVerified(true);
+        accountRepository.save(account);
+        return user;
+    }
+
+    // A new account as signing up leaves it: logged in, but its email not confirmed yet
+    protected User signUpUnverified() {
         String username = "user-" + UUID.randomUUID().toString().substring(0, 8);
         ResponseEntity<AccountResponse> response = rest.postForEntity("/api/accounts",
                 accountBody(username, username + "@example.com"), AccountResponse.class);
@@ -184,6 +194,8 @@ public abstract class IntegrationTest {
         account.setUsername(username);
         account.setEmail(email);
         account.setPassword(passwordEncoder.encode(PASSWORD));
+        // Accounts from before email confirmation count as confirmed (migration V10)
+        account.setEmailVerified(true);
         return accountRepository.save(account);
     }
 

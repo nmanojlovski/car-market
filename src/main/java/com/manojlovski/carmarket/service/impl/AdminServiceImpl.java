@@ -256,6 +256,7 @@ public class AdminServiceImpl implements AdminService {
         response.setEmail(account.getEmail());
         response.setRole(account.getRole());
         response.setBlocked(account.isBlocked());
+        response.setEmailVerified(account.isEmailVerified());
         response.setCreatedAt(account.getCreatedAt());
         Customer customer = account.getCustomer();
         if (customer != null) {
@@ -273,6 +274,7 @@ public class AdminServiceImpl implements AdminService {
         response.setEmail(row.getEmail());
         response.setRole(row.getRole());
         response.setBlocked(row.getBlocked());
+        response.setEmailVerified(row.getEmailVerified());
         response.setCustomerId(row.getCustomerId());
         response.setSellerName(row.getSellerName());
         response.setCarCount(row.getCarCount());

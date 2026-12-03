@@ -28,6 +28,9 @@ public class CustomUserDetails implements UserDetails {
 
     private boolean blocked;
 
+    // Not part of isEnabled(), which is only for blocking: an unconfirmed account can still log in and look around
+    private boolean emailVerified;
+
     @Override
     public boolean isAccountNonExpired() {
         return true;

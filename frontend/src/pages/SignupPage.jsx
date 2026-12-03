@@ -16,9 +16,10 @@ export default function SignupPage() {
     useTitle('title.signup');
 
     async function handleSignup({username, email, password}) {
-        await request('POST', '/api/accounts', {username, email, password}, null);
+        const account = await request('POST', '/api/accounts', {username, email, password}, null);
         await login(username, password);
-        toast(t('signup.done'));
+        // The bar above every page keeps reminding them until the email is confirmed
+        toast(t('signup.checkEmail', {email: account.email}));
         navigate('/');
     }
 
@@ -30,7 +31,7 @@ export default function SignupPage() {
                     <input name="username" required maxLength={40} autoComplete="username" autoFocus/>
                 </Field>
                 <Field label={t('signup.email')}>
-                    <input name="email" type="email" required maxLength={40} autoComplete="email"/>
+                    <input name="email" type="email" required maxLength={254} autoComplete="email"/>
                 </Field>
                 <Field label={t('login.password')}>
                     <input name="password" type="password" required maxLength={72} autoComplete="new-password"/>

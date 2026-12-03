@@ -2,9 +2,12 @@ package com.manojlovski.carmarket.repository;
 
 import com.manojlovski.carmarket.model.Account;
 import com.manojlovski.carmarket.model.enums.Role;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -21,6 +24,20 @@ public interface AccountRepository extends JpaRepository<Account, String> {
 
     Optional<Account> findByCustomerId(String customerId);
 
+    // The account, locked until the transaction ends, so two requests at once can't both pass the
+    // "one email a minute" check
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Account a where a.id = :id")
+    Optional<Account> findByIdForUpdate(@Param("id") String id);
+
+    // Accounts whose email wasn't confirmed in time. Admins and accounts with a seller profile are never
+    // deleted this way. Their email links go with them (ON DELETE CASCADE); reports they made stay.
+    @Modifying
+    @Query("""
+            delete from Account a
+            where a.emailVerified = false and a.createdAt < :before and a.role <> :keep and a.customer is null""")
+    int deleteUnverifiedCreatedBefore(@Param("before") Instant before, @Param("keep") Role keep);
+
     // Whether the account owning this seller profile is blocked, which hides the profile and its cars
     boolean existsByCustomerIdAndBlockedTrue(String customerId);
 
@@ -33,6 +50,7 @@ public interface AccountRepository extends JpaRepository<Account, String> {
     // lower-case LIKE pattern matched against the username, email and seller name ("%" for everyone).
     @Query(value = """
             select a.id as id, a.username as username, a.email as email, a.role as role, a.blocked as blocked,
+                   a.emailVerified as emailVerified,
                    c.id as customerId, c.name as sellerName, a.createdAt as createdAt,
                    (select count(car) from Car car where car.customer = c) as carCount
             from Account a left join a.customer c
@@ -59,6 +77,8 @@ public interface AccountRepository extends JpaRepository<Account, String> {
         Role getRole();
 
         boolean getBlocked();
+
+        boolean getEmailVerified();
 
         String getCustomerId();
 

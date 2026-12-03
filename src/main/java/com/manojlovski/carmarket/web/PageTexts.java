@@ -5,6 +5,8 @@ import com.manojlovski.carmarket.model.enums.FuelType;
 import com.manojlovski.carmarket.model.enums.Transmission;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -21,6 +23,13 @@ public record PageTexts(String language) {
 
     public static PageTexts of(HttpServletRequest request) {
         return new PageTexts(prefersMacedonian(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)) ? "mk" : "en");
+    }
+
+    // The language of the request being handled, for the emails it causes. The web page sends its own language
+    // choice with every API request. "en" outside a request.
+    public static String currentLanguage() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+                ? of(attributes.getRequest()).language() : "en";
     }
 
     private static boolean prefersMacedonian(String acceptLanguage) {

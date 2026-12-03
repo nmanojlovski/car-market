@@ -10,6 +10,7 @@ import com.manojlovski.carmarket.model.Account;
 import com.manojlovski.carmarket.model.Customer;
 import com.manojlovski.carmarket.repository.AccountRepository;
 import com.manojlovski.carmarket.repository.CustomerRepository;
+import com.manojlovski.carmarket.service.AccountEmailService;
 import com.manojlovski.carmarket.service.AccountService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -18,14 +19,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Locale;
+
 @Service
 @RequiredArgsConstructor
 public class AccountServiceImpl implements AccountService {
+
+    // The web page looks for these
+    public static final String EMAIL_CANNOT_CHANGE = "Your email can't be changed";
+    public static final String EMAIL_AWAITS_CONFIRMATION = "This email is waiting to be confirmed. If it's yours, check "
+            + "your inbox or use forgot password.";
 
     private final AccountRepository accountRepository;
     private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
     private final SecurityContext securityContext;
+    private final AccountEmailService accountEmailService;
 
     @Override
     public AccountResponse getCurrentAccount() {
@@ -42,13 +51,17 @@ public class AccountServiceImpl implements AccountService {
     @Transactional
     public AccountResponse createAccount(AccountRequest accountRequest) {
         requireNoAtSign(accountRequest.getUsername());
-        requireUniqueUsernameAndEmail(accountRequest, null);
+        requireUniqueUsername(accountRequest.getUsername(), null);
+        String email = normalizeEmail(accountRequest.getEmail());
+        requireUnusedEmail(email);
 
         Account account = new Account();
         account.setUsername(accountRequest.getUsername());
         account.setPassword(passwordEncoder.encode(accountRequest.getPassword()));
-        account.setEmail(accountRequest.getEmail());
+        account.setEmail(email);
         accountRepository.save(account);
+        // Logged in straight away, but unconfirmed until the link in this email is opened
+        accountEmailService.sendVerification(account);
 
         return mapToAccountResponse(account);
     }
@@ -62,11 +75,15 @@ public class AccountServiceImpl implements AccountService {
         if (!accountRequest.getUsername().equals(account.getUsername())) {
             requireNoAtSign(accountRequest.getUsername());
         }
-        requireUniqueUsernameAndEmail(accountRequest, id);
+        requireUniqueUsername(accountRequest.getUsername(), id);
+        // The email stays as it was confirmed. Otherwise someone could confirm a real address and then swap it
+        // for any other. The page sends it back unchanged.
+        if (!normalizeEmail(accountRequest.getEmail()).equals(normalizeEmail(account.getEmail()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, EMAIL_CANNOT_CHANGE);
+        }
 
         account.setUsername(accountRequest.getUsername());
         account.setPassword(passwordEncoder.encode(accountRequest.getPassword()));
-        account.setEmail(accountRequest.getEmail());
         accountRepository.save(account);
 
         return mapToAccountResponse(account);
@@ -106,19 +123,25 @@ public class AccountServiceImpl implements AccountService {
     }
 
     // accountId is the account being updated, or null when creating a new one
-    private void requireUniqueUsernameAndEmail(AccountRequest accountRequest, String accountId) {
-        accountRepository.findByUsername(accountRequest.getUsername())
+    private void requireUniqueUsername(String username, String accountId) {
+        accountRepository.findByUsername(username)
                 .filter(other -> !other.getId().equals(accountId))
                 .ifPresent(other -> {
-                    throw new ConflictException("Username " + accountRequest.getUsername() + " is already taken");
+                    throw new ConflictException("Username " + username + " is already taken");
                 });
-        // Compared ignoring case, since logging in by email ignores it too
-        accountRepository.findAllByEmailIgnoreCase(accountRequest.getEmail()).stream()
-                .filter(other -> !other.getId().equals(accountId))
-                .findFirst()
-                .ifPresent(other -> {
-                    throw new ConflictException("Email " + accountRequest.getEmail() + " is already in use");
-                });
+    }
+
+    // Compared ignoring case (old accounts may still have capitals). An unconfirmed account holding the email is
+    // deleted 2 hours after signing up, so its owner is told to look for the email or choose a new password.
+    private void requireUnusedEmail(String email) {
+        accountRepository.findAllByEmailIgnoreCase(email).stream().findFirst().ifPresent(other -> {
+            throw new ConflictException(other.isEmailVerified() ? "Email " + email + " is already in use" : EMAIL_AWAITS_CONFIRMATION);
+        });
+    }
+
+    // Emails are kept in lower case, so Ana@Gmail.com and ana@gmail.com are one account
+    private static String normalizeEmail(String email) {
+        return email.strip().toLowerCase(Locale.ROOT);
     }
 
     private AccountResponse mapToAccountResponse(Account account) {
@@ -127,6 +150,7 @@ public class AccountServiceImpl implements AccountService {
         accountResponse.setUsername(account.getUsername());
         accountResponse.setEmail(account.getEmail());
         accountResponse.setRole(account.getRole());
+        accountResponse.setEmailVerified(account.isEmailVerified());
 
         if (account.getCustomer() != null) {
             accountResponse.setCustomerId(account.getCustomer().getId());

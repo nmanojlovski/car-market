@@ -127,7 +127,8 @@ class WebPageTest extends IntegrationTest {
         assertThat(html("/cars?brand=Audi&page=2", null).getBody()).contains("<title>Cars for sale · Car Market</title>");
 
         // Pages behind a login are still the app (it sends visitors to log in), but not for search engines
-        for (String path : List.of("/login", "/signup", "/my-cars", "/settings", "/settings/login", "/admin", "/admin/reports")) {
+        for (String path : List.of("/login", "/signup", "/verify-email", "/forgot-password", "/reset-password",
+                "/my-cars", "/settings", "/settings/login", "/admin", "/admin/reports")) {
             ResponseEntity<String> page = html(path, null);
             assertThat(page.getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
             assertThat(page.getBody()).as(path).contains("<meta name=\"robots\" content=\"noindex\">");
@@ -168,7 +169,7 @@ class WebPageTest extends IntegrationTest {
                 .doesNotContain(hiddenCarId);
 
         String robots = rest.getForObject("/robots.txt", String.class);
-        assertThat(robots).contains("Disallow: /admin").contains("Disallow: /my-cars")
+        assertThat(robots).contains("Disallow: /admin").contains("Disallow: /my-cars").contains("Disallow: /reset-password")
                 .containsPattern("Sitemap: http://localhost:\\d+/sitemap.xml");
     }
 

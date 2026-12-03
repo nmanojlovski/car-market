@@ -21,6 +21,8 @@ public class AdminAccountResponse {
 
     private boolean blocked;
 
+    private boolean emailVerified;
+
     private String customerId;
 
     private String sellerName;

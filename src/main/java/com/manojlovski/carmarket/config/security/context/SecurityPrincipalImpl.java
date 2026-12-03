@@ -1,5 +1,6 @@
 package com.manojlovski.carmarket.config.security.context;
 
+import com.manojlovski.carmarket.config.exception.ForbiddenException;
 import com.manojlovski.carmarket.config.security.user.CustomUserDetails;
 import com.manojlovski.carmarket.model.enums.Role;
 import org.springframework.security.core.Authentication;
@@ -16,8 +17,16 @@ public class SecurityPrincipalImpl implements SecurityContext{
                 userDetails.getAccountId(),
                 userDetails.getEmail(),
                 userDetails.getUsername(),
-                userDetails.getCustomerId()
+                userDetails.getCustomerId(),
+                userDetails.isEmailVerified()
         );
+    }
+
+    @Override
+    public void requireVerifiedEmail() {
+        if (!getPrincipal().isEmailVerified()) {
+            throw new ForbiddenException(EMAIL_NOT_VERIFIED);
+        }
     }
 
     @Override

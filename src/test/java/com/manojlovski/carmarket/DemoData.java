@@ -146,6 +146,8 @@ public class DemoData implements ApplicationRunner {
         account.setUsername(username);
         account.setEmail(email);
         account.setPassword(passwordEncoder.encode(DEMO_PASSWORD));
+        // Demo sellers can list cars straight away, without an email to confirm
+        account.setEmailVerified(true);
         account.setCustomer(customer);
         accountRepository.save(account);
         return customer;
