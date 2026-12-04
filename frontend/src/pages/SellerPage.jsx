@@ -2,6 +2,7 @@ import {useRef} from 'react';
 import {Link, useParams} from 'react-router-dom';
 import {ApiError} from '../api.js';
 import CarCard, {PinIcon} from '../components/CarCard.jsx';
+import {SellerLogo} from '../components/CompanyLogo.jsx';
 import Pagination, {usePageParam, useStayWithinPages} from '../components/Pagination.jsx';
 import {LoadError, Loading} from '../components/PageParts.jsx';
 import ReportButton from '../components/ReportButton.jsx';
@@ -49,7 +50,11 @@ export default function SellerPage() {
         <>
             {backLink}
             <section className="seller-header">
-                <span className="avatar seller-avatar" aria-hidden="true">{seller.name.charAt(0)}</span>
+                {seller.logoUrl ? (
+                    <SellerLogo url={seller.logoUrl} large/>
+                ) : (
+                    <span className="avatar seller-avatar" aria-hidden="true">{seller.name.charAt(0)}</span>
+                )}
                 <div className="seller-header-main">
                     <span className={`badge ${seller.sellerType === 'COMPANY' ? 'company' : ''}`}>
                         {t(`sellerType.${seller.sellerType}`)}

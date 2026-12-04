@@ -18,6 +18,7 @@
     --glow: 0 0 0 1px rgba(255, 106, 0, .35), 0 12px 40px -12px rgba(255, 77, 0, .45);
     --danger: #ff4545;
     --danger-soft: rgba(255, 69, 69, .1);
+    --success: #4ade80;
     --company: #ff6a55;
     --radius: 14px;
     --display: "Bahnschrift", "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
@@ -32,6 +33,14 @@
     --ring: rgba(255, 255, 255, .18);
     --swatch-ring: rgba(255, 255, 255, .35);
     --card-hover-shadow: 0 18px 50px -20px rgba(255, 77, 0, .5);
+    --card-lift-shadow: 0 18px 40px -20px rgba(0, 0, 0, .75);
+    /* A card an admin highlights: orange all over, so it stands out in a list */
+    --highlight-bg: linear-gradient(155deg, rgba(255, 122, 0, .55), rgba(227, 23, 10, .3)), var(--surface);
+    --highlight-border: #ff7a00;
+    --highlight-glow: 0 0 0 1px rgba(255, 122, 0, .5), 0 0 34px -6px rgba(255, 106, 0, .75), 0 18px 50px -14px rgba(255, 77, 0, .8);
+    --highlight-muted: #f3d9c4;
+    --highlight-line: rgba(255, 255, 255, .16);
+    --highlight-chip: rgba(0, 0, 0, .28);
 
     /* The stage the car drawings and photos stand on */
     --media-bg: linear-gradient(180deg, #1d1d22, #101013);
@@ -69,6 +78,7 @@
     --glow: 0 0 0 1px rgba(255, 106, 0, .35), 0 12px 30px -12px rgba(255, 77, 0, .5);
     --danger: #d92d20;
     --danger-soft: rgba(217, 45, 32, .08);
+    --success: #15803d;
     --company: #c81e0f;
 
     --page-glow-1: rgba(255, 138, 0, .16);
@@ -81,6 +91,13 @@
     --ring: rgba(0, 0, 0, .15);
     --swatch-ring: rgba(0, 0, 0, .25);
     --card-hover-shadow: 0 18px 44px -22px rgba(255, 77, 0, .55);
+    --card-lift-shadow: 0 18px 40px -22px rgba(60, 30, 10, .35);
+    --highlight-bg: linear-gradient(155deg, rgba(255, 138, 0, .5), rgba(255, 77, 0, .32)), #ffffff;
+    --highlight-border: #ff6a00;
+    --highlight-glow: 0 0 0 1px rgba(255, 106, 0, .35), 0 0 30px -8px rgba(255, 106, 0, .6), 0 18px 44px -16px rgba(255, 77, 0, .6);
+    --highlight-muted: #5a3a22;
+    --highlight-line: rgba(90, 40, 0, .18);
+    --highlight-chip: rgba(255, 255, 255, .6);
 
     --media-bg: linear-gradient(180deg, #fff5ec, #ffe5cf);
     --media-glow: rgba(255, 106, 0, .32);
@@ -551,6 +568,40 @@ main {
     font-size: .85rem;
 }
 
+/* Under a new password: its rules, grey until something is typed, then a tick or what is missing. Under the
+   repeat: whether the two are the same. */
+.password-rules {
+    display: grid;
+    gap: 3px;
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.password-check {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    margin: 0;
+    color: var(--faint);
+    font-size: .85rem;
+}
+
+.password-check.met {
+    color: var(--success);
+}
+
+.password-check.missing {
+    color: var(--danger);
+}
+
+.password-mark {
+    flex: none;
+    width: 1em;
+    font-weight: 700;
+    text-align: center;
+}
+
 input, select {
     width: 100%;
     padding: 11px 14px;
@@ -686,10 +737,29 @@ option {
     transition: transform .2s, border-color .2s, box-shadow .2s;
 }
 
+/* Pointing at a card only makes it bigger; the orange look is for cards an admin highlights */
 .car-card:hover {
-    border-color: rgba(255, 106, 0, .55);
-    box-shadow: var(--card-hover-shadow);
-    transform: translateY(-3px);
+    box-shadow: var(--card-lift-shadow);
+    transform: translateY(-3px) scale(1.02);
+}
+
+.car-card.highlighted {
+    /* Greys and lines that stay readable on orange */
+    --muted: var(--highlight-muted);
+    --border: var(--highlight-line);
+    border: 2px solid var(--highlight-border);
+    background: var(--highlight-bg);
+    box-shadow: var(--highlight-glow);
+}
+
+/* The orange price would vanish into the orange card */
+.car-card.highlighted .price {
+    background: none;
+    color: var(--text);
+}
+
+.car-card.highlighted .chip {
+    background: var(--highlight-chip);
 }
 
 .car-media {
@@ -906,6 +976,18 @@ a.seller-link:hover {
     background: rgba(227, 23, 10, .16);
     box-shadow: inset 0 0 0 1px rgba(255, 60, 40, .45);
     color: var(--company);
+}
+
+/* A switch such as an admin's "Orange card": filled in while it is on */
+.button.secondary.toggle[aria-pressed="true"],
+.button.secondary.toggle[aria-pressed="true"]:hover {
+    background: var(--gradient);
+    box-shadow: none;
+    color: #fff;
+}
+
+.button.secondary.toggle[aria-pressed="true"]::before {
+    content: "✓ ";
 }
 
 .card-actions {
@@ -1284,8 +1366,25 @@ a.seller-link:hover {
 }
 
 .car-media .year-tag,
+.sponsored-tag,
 .photo-count {
     z-index: 1;
+}
+
+/* Across from the year: a listing an admin sponsors */
+.sponsored-tag {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--gradient);
+    color: #fff;
+    font-family: var(--display);
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
 }
 
 .photo-count {
@@ -1477,6 +1576,37 @@ a.seller-link:hover {
 
 .details-price {
     font-size: 2.3rem;
+}
+
+/* A company's logo beside its name, on white so that dark and see-through logos show in both themes */
+.seller-logo {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    margin-right: 8px;
+    padding: 2px;
+    border-radius: 7px;
+    background: #fff;
+    box-shadow: 0 0 0 1px var(--border);
+    object-fit: contain;
+    vertical-align: middle;
+}
+
+.seller-box .seller-logo {
+    width: 40px;
+    height: 40px;
+    margin-right: 10px;
+    padding: 3px;
+    border-radius: 9px;
+}
+
+.seller-logo.large {
+    width: 76px;
+    height: 76px;
+    margin-right: 0;
+    padding: 6px;
+    border-radius: 16px;
 }
 
 .seller-box {
@@ -1678,7 +1808,19 @@ a.seller-link:hover {
 
 .admin-row-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
+}
+
+/* A listing has four buttons, which don't fit beside its details on a narrower screen: they go below */
+@media (max-width: 900px) {
+    .admin-row {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .admin-row-actions {
+        grid-column: 1 / -1;
+    }
 }
 
 @media (max-width: 640px) {
@@ -1721,7 +1863,7 @@ a.seller-link:hover {
     }
 
     .admin-row-actions .button {
-        flex: 1;
+        flex: 1 1 auto;
     }
 
     .admin-thumb {
@@ -2086,6 +2228,68 @@ textarea:focus {
 .settings-section-intro {
     margin: -8px 0 0;
     color: var(--muted);
+}
+
+/* A company's logo in settings, saved on its own */
+.logo-editor {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 16px 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.logo-editor-empty {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 76px;
+    height: 76px;
+    border: 2px dashed var(--border-strong);
+    border-radius: 16px;
+    color: var(--faint);
+    font-family: var(--display);
+    font-size: 2.2rem;
+}
+
+.logo-editor-main {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.logo-editor h3 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.logo-editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.logo-editor-actions label.button {
+    cursor: pointer;
+}
+
+.logo-editor-actions label.button:focus-within {
+    outline: 2px solid var(--orange);
+    outline-offset: 2px;
+}
+
+.logo-editor-actions label.button.busy {
+    opacity: .55;
+    cursor: progress;
+}
+
+@media (max-width: 520px) {
+    .logo-editor {
+        flex-direction: column;
+        align-items: flex-start;
+    }
 }
 
 /* Whether buyers see a section: an orange eye, or a grey lock */

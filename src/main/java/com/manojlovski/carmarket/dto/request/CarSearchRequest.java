@@ -33,6 +33,9 @@ public class CarSearchRequest {
 
     private String brand;
 
+    // In English, as cars store it (e.g. Grey), in any letter case
+    private String color;
+
     private BigDecimal minPrice;
 
     private BigDecimal maxPrice;

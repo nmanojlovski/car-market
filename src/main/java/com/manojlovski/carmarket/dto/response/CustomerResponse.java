@@ -24,6 +24,9 @@ public class CustomerResponse {
 
     private SellerType sellerType;
 
+    // Where the company's logo is served (an address on this site), or null without one
+    private String logoUrl;
+
     private List<String> carIds;
 
     private Instant createdAt;

@@ -4,6 +4,7 @@ import {useLanguage} from '../i18n/LanguageContext.jsx';
 import {carPath, sellerPath} from '../paths.js';
 import {photoUrl} from '../photos.js';
 import CarArt from './CarArt.jsx';
+import {SellerLogo} from './CompanyLogo.jsx';
 
 export function PinIcon() {
     return (
@@ -27,6 +28,7 @@ function CameraIcon() {
 
 // One car in a list: its cover photo (or a drawing in its color), price and main details.
 // The photo and the name link to the car's own page, the seller's name to the seller's page.
+// Admins can make a card orange (highlighted) and mark it sponsored (a tag at the top right).
 export default function CarCard({car, seller, actions}) {
     const {t, colorName, formatPrice, formatNumber, municipalityName, cityName} = useLanguage();
     const paint = paintFor(car.color);
@@ -34,9 +36,10 @@ export default function CarCard({car, seller, actions}) {
     const link = carPath(car);
 
     return (
-        <article className="car-card">
+        <article className={`car-card ${car.highlighted ? 'highlighted' : ''}`}>
             <Link to={link} className="car-media" aria-label={`${car.brand} ${car.model}`}>
                 <span className="year-tag">{car.year}</span>
+                {car.sponsored && <span className="sponsored-tag">{t('card.sponsored')}</span>}
                 {photos.length
                     ? <img className="car-photo" src={photoUrl(photos[0])} alt="" loading="lazy"/>
                     : <CarArt color={car.color}/>}
@@ -66,7 +69,9 @@ export default function CarCard({car, seller, actions}) {
                 {seller && (
                     <div className="seller">
                         <span>
-                            <Link className="seller-link" to={sellerPath(seller.id, seller.slug)}><strong>{seller.name}</strong></Link>
+                            <Link className="seller-link" to={sellerPath(seller.id, seller.slug)}>
+                                <SellerLogo url={seller.logoUrl}/><strong>{seller.name}</strong>
+                            </Link>
                             <span className={`badge ${seller.sellerType === 'COMPANY' ? 'company' : ''}`}>
                                 {t(`sellerType.${seller.sellerType}`)}
                             </span>

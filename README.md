@@ -42,9 +42,13 @@ The page covers everything the API does (admins also get an admin page, see [Adm
 log in (with your username or email; you then land on
 the home page, the same one visitors see), browse all cars with their sellers, open a seller's own page
 (by clicking their name) with their public details and every car they sell, list, edit
-and delete your cars, and, on one "Profile settings" page, edit the seller details buyers see, change your
-username and password, or delete your seller profile or account. New accounts confirm their email first, and a
-forgotten password can be replaced by email (see [Email](#email)). A flag switch in the top bar changes the
+and delete your cars, and, on one "Profile settings" page, edit the seller details buyers see (a company can
+also add its logo, see [Company logos](#company-logos)), change your username and password, or delete your
+seller profile or account. New accounts confirm their email first, and a
+forgotten password can be replaced by email (see [Email](#email)). Wherever a new password is chosen (signing
+up, the settings and the new-password page), it is typed twice, and its rules are listed under it: while typing,
+each turns into what is still missing ("3 more characters needed", "Missing a digit") or gets a tick (see
+[Passwords](#passwords)). Changing the username or password in the settings asks for the current password. A flag switch in the top bar changes the
 language between English and Macedonian, and a moon/sun switch next to it changes between the dark theme
 (black, orange and red) and a light one (white and orange); both choices are remembered by the browser. It talks to the API below, logging in
 with HTTP Basic auth; your username and password are kept for the browser tab until you log out or close it.
@@ -58,7 +62,7 @@ The source is in `frontend/`:
 | `src/pages/` | One component per page: cars for sale (with search), a car's own page, a seller's page, my listings, profile settings, login, sign-up |
 | `src/components/` | Shared pieces: top bar, car card, car and profile forms, language and theme switches |
 | `src/session/`, `src/api.js` | Logging in and calling the API |
-| `src/photos.js` | Shrinks photos in the browser before they are uploaded |
+| `src/photos.js` | Shrinks photos and company logos in the browser before they are uploaded |
 | `src/i18n/` | English and Macedonian texts, and price, number and date formats |
 
 Anyone can browse and search the cars and open a car's page; listing and changing cars needs an account.
@@ -123,8 +127,9 @@ Admins can remove anyone's listing or photo, block users who misuse the site, an
 (see [Reports](#reports)). They get an **Admin** link in the top bar, which opens a page with the numbers of
 accounts, sellers, listings, blocked accounts and open reports, and three lists with page numbers:
 
-- **Listings:** every car, blocked sellers' ones too, with a button to delete it with its photos, and
-  **Photos (N)**, which shows its photos with an × on each to delete one an admin finds inappropriate.
+- **Listings:** every car, blocked sellers' ones too, with a button to delete it with its photos,
+  **Photos (N)**, which shows its photos with an × on each to delete one an admin finds inappropriate, and the
+  switches **Orange card** and **Sponsored** (see [Highlighted and sponsored listings](#highlighted-and-sponsored-listings)).
 - **Users:** every account, with buttons to block or unblock it. Admin accounts can't be blocked, so they
   have no buttons.
 - **Reports:** see [Reports](#reports) below.
@@ -133,6 +138,21 @@ A blocked account can't log in; the page tells it "This account has been blocked
 disappear for everyone except admins: they are missing from the search, and their pages answer 404. Nothing is
 deleted, so unblocking brings everything back. Every admin action is logged at `info` level with the admin's
 username, for example `admin nikola blocked account ab12... (marko)`.
+
+### Highlighted and sponsored listings
+
+Admins can give any listing either or both of these, and take them away again; the seller's own changes keep them:
+
+- **Orange card** (`highlighted`): the listing's card is tinted a strong orange, with a thick orange border
+  and an orange glow, wherever cards are shown, so it stands out from the rest. Pointing at any other card only
+  makes it a little bigger.
+- **Sponsored** (`sponsored`): the card says **Sponsored** at the top right, across from the year, and the
+  listing is moved up in every search it matches (the home page's latest cars included). Whatever the sort
+  order, as long as enough sponsored listings match the filters, the first 3 results are sponsored, at least 5
+  of the first 10 and at least 7 of the first 20: they take places 1, 2, 3, 6, 9, 14 and 18, unless sponsored
+  listings already got that far in the chosen order. The other listings keep their order, and so do sponsored
+  listings past those 7, which are taken in the chosen order. A seller's own page and the admin list are not
+  reordered. The placing is in `SponsoredPlacement.java`.
 
 ### Making the first admin
 
@@ -167,6 +187,7 @@ shape as `GET /api/cars`.
 | PUT | `/api/admin/accounts/{id}/block` | Block an account (409 for an admin account, the admin's own included) |
 | PUT | `/api/admin/accounts/{id}/unblock` | Unblock an account |
 | GET | `/api/admin/cars` | Every listing, blocked sellers' ones too, as in `GET /api/cars`, each with `sellerBlocked` (on the admin page: "Hidden: seller blocked"). `q` matches the brand, model, description or seller name |
+| PUT | `/api/admin/cars/{id}/promotion` | `{"highlighted": true, "sponsored": false}`: give a listing an orange card, sponsor it, or stop either. Leave one out to keep it. Answers the car |
 | DELETE | `/api/admin/cars/{id}` | Delete anyone's listing with its photos |
 | GET | `/api/admin/stats` | `accounts`, `sellers`, `listings`, `blockedAccounts` and `openReports` |
 
@@ -242,7 +263,7 @@ never holds up or fails a sign-up; a failed email is logged and the user can ask
 | POST | `/api/accounts/verify-email` | anyone | `{"token": "…"}` from the link. 200 with `alreadyVerified` (true if the email was already confirmed, whatever the state of the link); 400 `This link is not valid`, `This link has already been used, or a newer one was sent` or `This link has expired` |
 | POST | `/api/accounts/me/resend-verification` | logged-in users | A new link. 204; 409 if the email is already confirmed or the 2 hours are up; 429 within a minute of the last one or after 5 today |
 | POST | `/api/accounts/forgot-password` | anyone | `{"email": "…"}`. Always 204 |
-| POST | `/api/accounts/reset-password` | anyone | `{"token": "…", "password": "…"}` (the same password rules as signing up: at most 72 bytes, so 72 Latin or 36 Cyrillic letters). 204; 400 like `verify-email` |
+| POST | `/api/accounts/reset-password` | anyone | `{"token": "…", "password": "…"}` (the same [password rules](#passwords) as signing up). 204; 400 like `verify-email` |
 
 Accounts (`GET /api/accounts/me` and the others) include `emailVerified`. Signing up with an email that an
 unconfirmed account holds answers 409, telling the owner to check their inbox or use forgot password.
@@ -268,6 +289,36 @@ Spring's own mail support and no Resend library, so another provider is only a m
 4. Create an API key with **Sending access** only, for that domain. Set it as `MAIL_PASSWORD` where the app
    runs, never in a file in git.
 
+## Company logos
+
+A seller whose profile is a **company** can add its logo under **Profile settings → Public profile**. It shows
+right beside the company's name: on its cards in the search, on each car's page and, larger, in place of the
+initial at the top of the company's own page. It is on a white square, so dark and see-through logos show in
+both themes. Choosing a picture saves it at once; it can be changed or removed there too.
+
+Before uploading, the page redraws the picture at most 400 pixels on its longest side as WebP (PNG in a browser
+that can't write WebP), keeping see-through backgrounds; SVG logos work too. The server takes JPEG, PNG or WebP
+of at most 2 MB, checked by their first bytes like car photos, and keeps it in its own table
+(`customer_logo`), so searching cars never loads logos. Only the company itself can change its logo. A profile
+that stops being a company loses its logo, and a blocked seller's logo is hidden with the rest of its page,
+except from admins.
+
+Responses give the logo's address, `logoUrl` on a seller profile and `sellerLogoUrl` on a car, or `null`
+without one. The address ends in `?v=` and the time the logo last changed, so browsers may keep it for good
+and a new logo gets a new address.
+
+## Passwords
+
+A new password needs **at least 10 characters, an uppercase letter, a lowercase letter and a digit**. Letters
+of any alphabet count, so `Л` is an uppercase letter, and characters are counted as Unicode code points. It can
+be at most 72 bytes (BCrypt's limit), so 72 Latin or 36 Cyrillic letters.
+
+The server checks this (`PasswordRules.java`) when signing up, when choosing a new password by email, and when
+`PUT /api/accounts/{id}` sets a different password; anything else answers 400 `The password needs at least 10
+characters, an uppercase letter, a lowercase letter and a digit`. Sending the current password keeps it, even
+one from before these rules, and logging in never checks them, so older accounts keep working. The page checks
+the same while the password is typed (`frontend/src/password.js`), so keep the two alike.
+
 ## API
 
 Reading cars, sellers and photos is open to everyone. Everything else, except sign-up, uses HTTP Basic auth
@@ -275,13 +326,16 @@ with your username or email, and your password.
 
 | Method | Path | Who can call it | What it does |
 |---|---|---|---|
-| POST | `/api/accounts` | anyone | Sign up with `username` (which can't contain `@`), `email` (kept in lower case) and `password`. Sends a link to confirm the email (see [Email](#email)) |
+| POST | `/api/accounts` | anyone | Sign up with `username` (which can't contain `@`), `email` (kept in lower case) and `password` (see [Passwords](#passwords)). Sends a link to confirm the email (see [Email](#email)) |
 | GET | `/api/accounts/me` | logged-in users | Your own account |
-| GET, PUT, DELETE | `/api/accounts/{id}` | that account only | Read, change or delete your account. The email can't change. Deleting it also deletes your seller profile and cars |
+| GET, PUT, DELETE | `/api/accounts/{id}` | that account only | Read, change or delete your account. The email can't change, and a different `password` follows the [password rules](#passwords) (sending the current one keeps it). Deleting it also deletes your seller profile and cars |
 | GET | `/api/customers/{id}` | anyone | One seller's profile |
 | GET | `/api/customers` | logged-in users | All seller profiles (not public, so nobody can collect every seller's phone number at once) |
 | POST | `/api/customers` | logged-in users | Create your seller profile: `name`, `sellerType` (`INDIVIDUAL` or `COMPANY`), and optionally `phone` and `city` (roughly where the seller is: `SKOPJE` or one of the municipalities outside Skopje, listed in `City.java`) |
 | PUT, DELETE | `/api/customers/{id}` | the profile's owner | Change or delete your profile. Deleting it also deletes your cars |
+| PUT | `/api/customers/{id}/logo` | the profile's owner, a company | Add or replace the company's logo: multipart form data with the picture in a part named `file` (JPEG, PNG or WebP, at most 2 MB). Answers the profile, with its new `logoUrl`. Not a company: 409 |
+| DELETE | `/api/customers/{id}/logo` | the profile's owner | Remove the logo. Answers the profile |
+| GET | `/api/customers/{id}/logo` | anyone | The logo itself (see [Company logos](#company-logos)) |
 | GET | `/api/cars` | anyone | Cars for sale, one page at a time, newest first; filter, sort and page with the query parameters below |
 | GET | `/api/cars/{id}` | anyone | One car |
 | POST | `/api/cars` | users with a seller profile | List a car with its photos: multipart form data with the car's fields (below) as JSON in a part named `car`, and one part named `files` per photo (at least one) |
@@ -297,8 +351,10 @@ with your username or email, and your password.
 `BITOLA` or `OHRID`; the full list is in `Municipality.java`) are required; `engineSize` (cm³), `power` (hp)
 and `description` are optional. Responses also include
 `photoIds`, in display order (the first is the cover photo), the seller's `customerId`, `sellerName`,
-`sellerType` and `sellerSlug`, and `slug`: the words in the car page's address (see
-[Addresses and search engines](#addresses-and-search-engines)). A seller profile comes with its `slug` too.
+`sellerType`, `sellerSlug` and `sellerLogoUrl` (see [Company logos](#company-logos)), `highlighted` and `sponsored` (set by admins, see
+[Highlighted and sponsored listings](#highlighted-and-sponsored-listings)), and `slug`: the words in the car page's address (see
+[Addresses and search engines](#addresses-and-search-engines)). A seller profile comes with its `slug` and
+`logoUrl` too.
 
 **Photos:** every car has at least one and at most 10; JPEG, PNG or WebP, at most 5 MB each. They are stored
 in the database. Listing or changing a car together with its photos happens all at once: if anything is
@@ -310,11 +366,12 @@ rejected, nothing is saved.
 |---|---|
 | `q` | Text found in the brand, model or description |
 | `brand`, `fuelType`, `transmission`, `sellerType` | Exact match |
+| `color` | The color in English, as listings store it (`Grey`), in any letter case |
 | `municipality` | Cars sold in this municipality; repeat it for several (the page's "City of Skopje" sends all ten of Skopje's) |
 | `minPrice`, `maxPrice`, `priceCurrency` | Price range in `EUR` (the default) or `MKD`. Cars priced in the other currency are converted at 61.5 MKD per euro |
 | `minYear`, `maxYear`, `maxMileage` | Year range and highest mileage |
 | `sellerId` | Only this seller's cars |
-| `sort` | `newest` (the default), `price-asc`, `price-desc`, `year-desc` or `mileage-asc`. Cars that tie are ordered newest first, then by id, so the order never changes between pages |
+| `sort` | `newest` (the default), `price-asc`, `price-desc`, `year-desc` or `mileage-asc`. Cars that tie are ordered newest first, then by id, so the order never changes between pages. Sponsored cars are moved up whatever the order (see [Highlighted and sponsored listings](#highlighted-and-sponsored-listings)) |
 | `page` | Which page, counting from 0 (the default) |
 | `size` | Cars per page: 20 by default, at most 50 (larger values are cut to 50) |
 
@@ -351,6 +408,8 @@ Clients written for the earlier API need these changes:
 - `GET /api/customers`, the list of all sellers, needs a login; `GET /api/customers/{id}` stays public.
 - New accounts must confirm their email before `POST /api/customers`, `POST /api/cars` and `POST /api/reports`
   (403 until then), and `PUT /api/accounts/{id}` no longer changes the email.
+- New passwords must follow the [password rules](#passwords) (400 otherwise) when signing up, resetting one, or
+  changing it with `PUT /api/accounts/{id}`.
 
 Usernames can no longer contain `@`. Accounts made before that rule keep theirs, and logging in with
 something that contains `@` looks for a matching email first.

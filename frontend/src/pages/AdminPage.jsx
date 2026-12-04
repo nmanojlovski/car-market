@@ -162,8 +162,8 @@ function PhotosToggle({count, open, onToggle}) {
     );
 }
 
-// Every listing, blocked sellers' ones too, newest first, each with its photos to look through and a button
-// to delete it
+// Every listing, blocked sellers' ones too, newest first, each with its photos to look through, switches for
+// an orange card and for sponsoring it, and a button to delete it
 function ListingsTab({onChange}) {
     const {t, formatPrice, formatDate, formatNumber} = useLanguage();
     const {api} = useSession();
@@ -172,6 +172,17 @@ function ListingsTab({onChange}) {
     const [openPhotosId, setOpenPhotosId] = useState(null);
     const [deletingId, run] = useAdminAction();
     const {data, error, reload, page, setPage} = useAdminList('/api/admin/cars');
+
+    // field is highlighted or sponsored
+    function setPromotion(car, field, on) {
+        const name = `${car.year} ${car.brand} ${car.model}`;
+        const toastKey = {highlighted: 'admin.highlight', sponsored: 'admin.sponsor'}[field] + (on ? 'On' : 'Off');
+        run(car.id, async () => {
+            await api('PUT', `/api/admin/cars/${car.id}/promotion`, {[field]: on});
+            toast(t(toastKey, {car: name}));
+            reload();
+        });
+    }
 
     function deleteCar(car) {
         const name = `${car.year} ${car.brand} ${car.model}`;
@@ -212,6 +223,8 @@ function ListingsTab({onChange}) {
                                     <span className="admin-row-title">
                                         <Link to={carPath(car)}>{name}</Link>
                                         {car.sellerBlocked && <span className="badge danger">{t('admin.hiddenBadge')}</span>}
+                                        {car.highlighted && <span className="badge">{t('admin.highlightedBadge')}</span>}
+                                        {car.sponsored && <span className="badge">{t('admin.sponsoredBadge')}</span>}
                                     </span>
                                     <span className="price admin-price">{formatPrice(car.price, car.currency)}</span>
                                     <span className="admin-row-meta">
@@ -223,6 +236,18 @@ function ListingsTab({onChange}) {
                                 <div className="admin-row-actions">
                                     <PhotosToggle count={photoIds.length} open={photosOpen}
                                                   onToggle={() => setOpenPhotosId(photosOpen ? null : car.id)}/>
+                                    <button type="button" className="button small secondary toggle"
+                                            aria-pressed={car.highlighted} title={t('admin.highlightHint')}
+                                            disabled={deletingId === car.id}
+                                            onClick={() => setPromotion(car, 'highlighted', !car.highlighted)}>
+                                        {t('admin.highlight')}
+                                    </button>
+                                    <button type="button" className="button small secondary toggle"
+                                            aria-pressed={car.sponsored} title={t('admin.sponsorHint')}
+                                            disabled={deletingId === car.id}
+                                            onClick={() => setPromotion(car, 'sponsored', !car.sponsored)}>
+                                        {t('admin.sponsor')}
+                                    </button>
                                     <button type="button" className="button small danger" disabled={deletingId === car.id}
                                             onClick={() => deleteCar(car)}>
                                         {t('delete')}

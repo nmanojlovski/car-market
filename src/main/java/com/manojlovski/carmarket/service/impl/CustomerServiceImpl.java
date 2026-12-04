@@ -8,15 +8,25 @@ import com.manojlovski.carmarket.dto.request.CustomerRequest;
 import com.manojlovski.carmarket.dto.response.CustomerResponse;
 import com.manojlovski.carmarket.model.Account;
 import com.manojlovski.carmarket.model.Customer;
+import com.manojlovski.carmarket.model.CustomerLogo;
+import com.manojlovski.carmarket.model.enums.SellerType;
 import com.manojlovski.carmarket.repository.AccountRepository;
 import com.manojlovski.carmarket.repository.CarRepository;
+import com.manojlovski.carmarket.repository.CustomerLogoRepository;
 import com.manojlovski.carmarket.repository.CustomerRepository;
 import com.manojlovski.carmarket.service.CustomerService;
+import com.manojlovski.carmarket.web.SellerLogos;
 import com.manojlovski.carmarket.web.Slugs;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,7 +37,12 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class CustomerServiceImpl implements CustomerService {
 
+    // The web page looks for these
+    public static final String ONLY_COMPANIES_HAVE_LOGOS = "Only companies can add a logo";
+    public static final int MAX_LOGO_MEGABYTES = 2;
+
     private final CustomerRepository customerRepository;
+    private final CustomerLogoRepository customerLogoRepository;
     private final AccountRepository accountRepository;
     private final CarRepository carRepository;
     private final SecurityContext securityContext;
@@ -64,9 +79,80 @@ public class CustomerServiceImpl implements CustomerService {
         customer.setCity(customerRequest.getCity());
         customer.setPhone(customerRequest.getPhone());
         customer.setSellerType(customerRequest.getSellerType());
+        // Only companies show a logo, so one that stops being a company loses it
+        if (customer.getSellerType() != SellerType.COMPANY) {
+            removeLogo(customer);
+        }
         customerRepository.save(customer);
 
         return mapToCustomerResponse(customer);
+    }
+
+    // Replaces the company's logo. Checked like car photos: JPEG, PNG or WebP by its first bytes.
+    @Override
+    @Transactional
+    public CustomerResponse setLogo(String id, MultipartFile file) {
+        Customer customer = findCustomer(id);
+        requireOwnCustomer(customer);
+        if (customer.getSellerType() != SellerType.COMPANY) {
+            throw new ConflictException(ONLY_COMPANIES_HAVE_LOGOS);
+        }
+        byte[] data = readBytes(file);
+        if (data.length > MAX_LOGO_MEGABYTES * 1024 * 1024) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                    "The logo can be at most " + MAX_LOGO_MEGABYTES + " MB");
+        }
+        String contentType = CarPhotoServiceImpl.detectImageType(data);
+        if (contentType == null) {
+            throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Only JPEG, PNG or WebP images are allowed");
+        }
+
+        CustomerLogo logo = customerLogoRepository.findById(id).orElseGet(CustomerLogo::new);
+        logo.setCustomerId(id);
+        logo.setContentType(contentType);
+        logo.setData(data);
+        customerLogoRepository.save(logo);
+        customer.setLogoUpdatedAt(Instant.now());
+        customerRepository.save(customer);
+        return mapToCustomerResponse(customer);
+    }
+
+    @Override
+    @Transactional
+    public CustomerResponse deleteLogo(String id) {
+        Customer customer = findCustomer(id);
+        requireOwnCustomer(customer);
+        removeLogo(customer);
+        customerRepository.save(customer);
+        return mapToCustomerResponse(customer);
+    }
+
+    // Hidden with the rest of a blocked seller's page, except from admins
+    @Override
+    @Transactional(readOnly = true)
+    public CustomerLogo getLogo(String id) {
+        Customer customer = findCustomer(id);
+        boolean hidden = !securityContext.isAdmin() && accountRepository.existsByCustomerIdAndBlockedTrue(id);
+        if (hidden || SellerLogos.url(customer) == null) {
+            throw new NotFoundException("Logo of the customer with the id: " + id + " not found");
+        }
+        return customerLogoRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Logo of the customer with the id: " + id + " not found"));
+    }
+
+    private void removeLogo(Customer customer) {
+        if (customer.getLogoUpdatedAt() != null) {
+            customerLogoRepository.deleteById(customer.getId());
+            customer.setLogoUpdatedAt(null);
+        }
+    }
+
+    private static byte[] readBytes(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override
@@ -145,6 +231,7 @@ public class CustomerServiceImpl implements CustomerService {
         customerResponse.setCity(customer.getCity());
         customerResponse.setPhone(customer.getPhone());
         customerResponse.setSellerType(customer.getSellerType());
+        customerResponse.setLogoUrl(SellerLogos.url(customer));
 
         customerResponse.setCarIds(carIds);
 

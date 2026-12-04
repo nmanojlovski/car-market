@@ -3,6 +3,7 @@ package com.manojlovski.carmarket.service.impl;
 import com.manojlovski.carmarket.config.exception.ConflictException;
 import com.manojlovski.carmarket.config.exception.NotFoundException;
 import com.manojlovski.carmarket.config.security.context.SecurityContext;
+import com.manojlovski.carmarket.config.validation.PasswordRules;
 import com.manojlovski.carmarket.dto.response.VerifyEmailResponse;
 import com.manojlovski.carmarket.email.EmailEvent;
 import com.manojlovski.carmarket.email.EmailTokens;
@@ -117,6 +118,8 @@ public class AccountEmailServiceImpl implements AccountEmailService {
     public void resetPassword(String token, String password) {
         EmailToken link = findLink(token, RESET_PASSWORD);
         requireUsable(link);
+        // After the link, so a dead link is reported before the password. Nothing is changed yet.
+        PasswordRules.requireStrong(password);
         Account account = link.getAccount();
         Instant now = Instant.now();
         link.setUsedAt(now);

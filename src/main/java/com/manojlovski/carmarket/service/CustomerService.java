@@ -2,6 +2,8 @@ package com.manojlovski.carmarket.service;
 
 import com.manojlovski.carmarket.dto.request.CustomerRequest;
 import com.manojlovski.carmarket.dto.response.CustomerResponse;
+import com.manojlovski.carmarket.model.CustomerLogo;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -16,4 +18,10 @@ public interface CustomerService {
     void deleteCustomer(String id);
 
     List<CustomerResponse> listCustomers();
+
+    CustomerResponse setLogo(String id, MultipartFile file);
+
+    CustomerResponse deleteLogo(String id);
+
+    CustomerLogo getLogo(String id);
 }

@@ -12,10 +12,11 @@ public class SecurityPatterns {
             "/api/accounts/forgot-password", "/api/accounts/reset-password" };
     // Removing listings, blocking users and the numbers for the admin page: admins only
     public static final String[] ADMIN = { "/api/admin/**" };
-    // Anyone may look at cars, one seller at a time, and photos; changing anything still needs a login.
-    // Only /api/customers/{id} is public, not the list of all sellers, so nobody can collect every seller's
-    // phone number in one request.
-    public static final String[] PUBLIC_READ = { "/api/cars/**", "/api/customers/*", "/api/photos/**" };
+    // Anyone may look at cars, one seller at a time (and a company's logo), and photos; changing anything still
+    // needs a login. Only /api/customers/{id} is public, not the list of all sellers, so nobody can collect every
+    // seller's phone number in one request.
+    public static final String[] PUBLIC_READ = { "/api/cars/**", "/api/customers/*", "/api/customers/*/logo",
+            "/api/photos/**" };
     public static final String[] ALL = { "/**" };
 
     // Every GET outside the API is the web page: its files (/assets/...), its pages (/, /cars/..., /admin...),

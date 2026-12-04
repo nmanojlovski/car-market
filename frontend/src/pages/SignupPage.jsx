@@ -2,10 +2,12 @@ import {Link, useNavigate} from 'react-router-dom';
 import {request} from '../api.js';
 import Field from '../components/Field.jsx';
 import {Form, SubmitButton} from '../components/Form.jsx';
+import NewPasswordFields from '../components/NewPasswordFields.jsx';
 import {PageHeader} from '../components/PageParts.jsx';
 import {useToast} from '../components/Toast.jsx';
 import {useTitle} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
+import {passwordProblem} from '../password.js';
 import {useSession} from '../session/SessionContext.jsx';
 
 export default function SignupPage() {
@@ -15,7 +17,11 @@ export default function SignupPage() {
     const navigate = useNavigate();
     useTitle('title.signup');
 
-    async function handleSignup({username, email, password}) {
+    async function handleSignup({username, email, password, repeat}) {
+        const problem = passwordProblem(password, repeat);
+        if (problem) {
+            throw new Error(t(problem));
+        }
         const account = await request('POST', '/api/accounts', {username, email, password}, null);
         await login(username, password);
         // The bar above every page keeps reminding them until the email is confirmed
@@ -33,9 +39,7 @@ export default function SignupPage() {
                 <Field label={t('signup.email')}>
                     <input name="email" type="email" required maxLength={254} autoComplete="email"/>
                 </Field>
-                <Field label={t('login.password')}>
-                    <input name="password" type="password" required maxLength={72} autoComplete="new-password"/>
-                </Field>
+                <NewPasswordFields label={t('login.password')} repeatLabel={t('password.again')}/>
                 <div className="form-actions">
                     <SubmitButton>{t('signup.submit')}</SubmitButton>
                     <span className="muted">{t('signup.haveAccount')}<Link to="/login">{t('signup.loginLink')}</Link></span>

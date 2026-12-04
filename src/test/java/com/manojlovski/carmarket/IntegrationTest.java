@@ -48,7 +48,8 @@ public abstract class IntegrationTest {
     @Autowired
     protected TestRestTemplate rest;
 
-    protected static final String PASSWORD = "correct-horse";
+    // Follows the password rules: 15+ characters, an uppercase and a lowercase letter and a digit
+    protected static final String PASSWORD = "Correct-horse-2026";
 
     protected record User(String username, String accountId) {
     }

@@ -9,6 +9,51 @@ export function photoUrl(photoId) {
     return `/api/photos/${photoId}`;
 }
 
+// A company logo is drawn at most 400 pixels on its longest side, which is still sharp at the 76 pixels the
+// seller's page shows it at. It is saved as WebP, which keeps see-through backgrounds see-through; a browser
+// that can't write WebP gives a PNG instead. An SVG logo is drawn at the full 400 pixels.
+const LOGO_SIDE = 400;
+const LOGO_QUALITY = 0.9;
+
+// Throws if the browser can't open the file as an image
+export async function shrinkLogo(file) {
+    const image = await openImage(file);
+    const width = image.width || LOGO_SIDE;
+    const height = image.height || LOGO_SIDE;
+    const isVector = file.type === 'image/svg+xml';
+    const scale = isVector ? LOGO_SIDE / Math.max(width, height) : Math.min(1, LOGO_SIDE / Math.max(width, height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    canvas.getContext('2d').drawImage(image.source, 0, 0, canvas.width, canvas.height);
+    image.close();
+
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', LOGO_QUALITY));
+    if (!blob) {
+        throw new Error('The logo could not be saved');
+    }
+    return blob;
+}
+
+// createImageBitmap opens photos the right way up but not SVG files, which an <img> can open
+async function openImage(file) {
+    try {
+        const bitmap = await createImageBitmap(file);
+        return {source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close()};
+    } catch (bitmapError) {
+        const url = URL.createObjectURL(file);
+        try {
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            return {source: img, width: img.naturalWidth, height: img.naturalHeight, close: () => URL.revokeObjectURL(url)};
+        } catch {
+            URL.revokeObjectURL(url);
+            throw bitmapError;
+        }
+    }
+}
+
 // Throws if the browser can't open the file as an image (for example an iPhone HEIC photo on Windows)
 export async function shrinkPhoto(file) {
     // Modern browsers turn the bitmap the right way up, following the rotation the camera recorded

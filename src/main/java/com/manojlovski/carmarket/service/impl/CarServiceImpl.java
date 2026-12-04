@@ -17,6 +17,7 @@ import com.manojlovski.carmarket.repository.CarSearchRepository;
 import com.manojlovski.carmarket.repository.CustomerRepository;
 import com.manojlovski.carmarket.service.CarPhotoService;
 import com.manojlovski.carmarket.service.CarService;
+import com.manojlovski.carmarket.web.SellerLogos;
 import com.manojlovski.carmarket.web.Slugs;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -213,11 +214,14 @@ public class CarServiceImpl implements CarService {
         carResponse.setPower(car.getPower());
         carResponse.setDescription(car.getDescription());
         carResponse.setMunicipality(car.getMunicipality());
+        carResponse.setHighlighted(car.isHighlighted());
+        carResponse.setSponsored(car.isSponsored());
         carResponse.setPhotoIds(photoIds);
         carResponse.setCustomerId(car.getCustomer().getId());
         carResponse.setSellerName(car.getCustomer().getName());
         carResponse.setSellerSlug(Slugs.sellerSlug(car.getCustomer().getName()));
         carResponse.setSellerType(car.getCustomer().getSellerType());
+        carResponse.setSellerLogoUrl(SellerLogos.url(car.getCustomer()));
         carResponse.setCreatedAt(car.getCreatedAt());
         carResponse.setUpdatedAt(car.getUpdatedAt());
 

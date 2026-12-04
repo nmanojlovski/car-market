@@ -1,6 +1,7 @@
 package com.manojlovski.carmarket.controller;
 
 import com.manojlovski.carmarket.dto.request.AdminSearchRequest;
+import com.manojlovski.carmarket.dto.request.CarPromotionRequest;
 import com.manojlovski.carmarket.dto.response.AdminAccountResponse;
 import com.manojlovski.carmarket.dto.response.AdminReportResponse;
 import com.manojlovski.carmarket.dto.response.AdminStatsResponse;
@@ -41,6 +42,13 @@ public class AdminController {
     @GetMapping("/cars")
     public PageResponse<CarResponse> listCars(@Valid AdminSearchRequest search) {
         return adminService.listCars(search);
+    }
+
+    // Highlights a listing (an orange card) or sponsors it (moved up in the search, marked as sponsored), or
+    // stops either. Answers the listing.
+    @PutMapping("/cars/{id}/promotion")
+    public CarResponse promoteCar(@PathVariable String id, @RequestBody CarPromotionRequest request) {
+        return adminService.promoteCar(id, request);
     }
 
     // Removes anyone's listing with its photos

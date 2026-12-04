@@ -59,9 +59,18 @@ public class CarResponse {
 
     private SellerType sellerType;
 
+    // Where the seller's company logo is served, or null without one
+    private String sellerLogoUrl;
+
     // Whether the seller is blocked, so the car is hidden from everyone but admins. Only admins ever see
     // such cars, so for everyone else this is always false.
     private boolean sellerBlocked;
+
+    // Set by admins: the card is orange
+    private boolean highlighted;
+
+    // Set by admins: moved up in the search, and marked as sponsored on the card
+    private boolean sponsored;
 
     private Instant createdAt;
 

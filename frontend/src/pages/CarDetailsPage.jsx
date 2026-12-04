@@ -3,6 +3,7 @@ import {Link, useParams} from 'react-router-dom';
 import {ApiError} from '../api.js';
 import CarArt from '../components/CarArt.jsx';
 import {PinIcon} from '../components/CarCard.jsx';
+import {SellerLogo} from '../components/CompanyLogo.jsx';
 import {LoadError, Loading} from '../components/PageParts.jsx';
 import ReportButton from '../components/ReportButton.jsx';
 import {paintFor} from '../constants.js';
@@ -123,7 +124,9 @@ export default function CarDetailsPage() {
                     <section className="seller-box">
                         <h2>{t('details.seller')}</h2>
                         <span>
-                            <Link className="seller-name seller-link" to={sellerPath(seller.id, seller.slug)}>{seller.name}</Link>
+                            <Link className="seller-name seller-link" to={sellerPath(seller.id, seller.slug)}>
+                                <SellerLogo url={seller.logoUrl}/>{seller.name}
+                            </Link>
                             <span className={`badge ${seller.sellerType === 'COMPANY' ? 'company' : ''}`}>
                                 {t(`sellerType.${seller.sellerType}`)}
                             </span>

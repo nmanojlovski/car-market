@@ -23,10 +23,11 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 // Finds cars matching the filters of GET /api/cars, one page at a time. Every filter is optional; they are
-// combined with AND.
+// combined with AND. The public search also moves sponsored cars up (SponsoredPlacement).
 @Repository
 @RequiredArgsConstructor
 public class CarSearchRepository {
@@ -38,16 +39,23 @@ public class CarSearchRepository {
     }
 
     // Who the search is for. The public search leaves out the cars of blocked sellers, unless an admin is
-    // looking. The admin list shows every car, and its search text also matches the seller's name.
-    public record Options(boolean includeBlockedSellers, boolean matchSellerName) {
+    // looking, and moves sponsored cars up. The admin list shows every car in the chosen order, and its search
+    // text also matches the seller's name.
+    public record Options(boolean includeBlockedSellers, boolean matchSellerName, boolean placeSponsored) {
 
         public static Options publicSearch(boolean viewerIsAdmin) {
-            return new Options(viewerIsAdmin, false);
+            return new Options(viewerIsAdmin, false, true);
         }
 
         public static Options adminList() {
-            return new Options(true, true);
+            return new Options(true, true, false);
         }
+    }
+
+    // Narrows a query further: only sponsored cars, or leaving out some cars
+    private record Narrowing(boolean sponsoredOnly, Collection<String> excludedIds) {
+
+        static final Narrowing NONE = new Narrowing(false, List.of());
     }
 
     public Result search(CarSearchRequest search, Options options) {
@@ -64,21 +72,56 @@ public class CarSearchRepository {
         if (offset >= total) {
             return new Result(List.of(), total);
         }
+        // Not on one seller's own page, where all the cars are theirs anyway
+        if (!options.placeSponsored() || StringUtils.hasText(search.getSellerId())) {
+            return new Result(fetch(search, options, Narrowing.NONE, offset, size), total);
+        }
 
+        List<Car> sponsored = fetch(search, options, new Narrowing(true, List.of()), 0, SponsoredPlacement.HEAD);
+        if (sponsored.isEmpty()) {
+            return new Result(fetch(search, options, Narrowing.NONE, offset, size), total);
+        }
+        List<Car> inOrder = fetch(search, options, Narrowing.NONE, 0,
+                SponsoredPlacement.HEAD + SponsoredPlacement.PLACES.size());
+        SponsoredPlacement.Head<Car> head = SponsoredPlacement.head(inOrder, sponsored, Car::getId, Car::isSponsored);
+
+        // The part of this page within the first places, then the rest from the order without the moved-up cars
+        List<Car> cars = new ArrayList<>();
+        long end = offset + size;
+        for (long place = offset; place < Math.min(end, head.cars().size()); place++) {
+            cars.add(head.cars().get((int) place));
+        }
+        if (end > SponsoredPlacement.HEAD && head.cars().size() == SponsoredPlacement.HEAD) {
+            long from = Math.max(offset, SponsoredPlacement.HEAD);
+            cars.addAll(fetch(search, options, new Narrowing(false, head.movedUp()),
+                    head.fromOrder() + from - SponsoredPlacement.HEAD, (int) (end - from)));
+        }
+        return new Result(cars, total);
+    }
+
+    // The matching cars from this many into the chosen order, at most limit of them
+    private List<Car> fetch(CarSearchRequest search, Options options, Narrowing narrowing, long offset, int limit) {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<Car> query = cb.createQuery(Car.class);
         Root<Car> car = query.from(Car.class);
         // Load each car's seller in the same query. Hibernate's fetch is also a join, which lets us filter on
         // seller fields without joining the table a second time.
         Join<Car, Customer> seller = (Join<Car, Customer>) car.<Car, Customer>fetch("customer");
         Expression<BigDecimal> priceInEur = priceInEur(cb, car);
+        List<Predicate> where = new ArrayList<>(List.of(filters(cb, query, car, seller, priceInEur, search, options)));
+        if (narrowing.sponsoredOnly()) {
+            where.add(cb.isTrue(car.get("sponsored")));
+        }
+        if (!narrowing.excludedIds().isEmpty()) {
+            where.add(cb.not(car.get("id").in(narrowing.excludedIds())));
+        }
         query.select(car)
-                .where(filters(cb, query, car, seller, priceInEur, search, options))
+                .where(where.toArray(Predicate[]::new))
                 .orderBy(sortOrder(cb, car, priceInEur, search.getSort()));
-        List<Car> cars = entityManager.createQuery(query)
+        return entityManager.createQuery(query)
                 .setFirstResult((int) offset)
-                .setMaxResults(size)
+                .setMaxResults(limit)
                 .getResultList();
-        return new Result(cars, total);
     }
 
     private static Predicate[] filters(CriteriaBuilder cb, AbstractQuery<?> query, Root<Car> car,
@@ -106,6 +149,9 @@ public class CarSearchRepository {
         }
         if (StringUtils.hasText(search.getBrand())) {
             filters.add(cb.equal(car.get("brand"), search.getBrand()));
+        }
+        if (StringUtils.hasText(search.getColor())) {
+            filters.add(cb.equal(cb.lower(car.get("color")), search.getColor().trim().toLowerCase()));
         }
         Currency priceCurrency = search.getPriceCurrency() != null ? search.getPriceCurrency() : Currency.EUR;
         if (search.getMinPrice() != null) {

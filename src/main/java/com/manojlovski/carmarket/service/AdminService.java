@@ -1,6 +1,7 @@
 package com.manojlovski.carmarket.service;
 
 import com.manojlovski.carmarket.dto.request.AdminSearchRequest;
+import com.manojlovski.carmarket.dto.request.CarPromotionRequest;
 import com.manojlovski.carmarket.dto.response.AdminAccountResponse;
 import com.manojlovski.carmarket.dto.response.AdminReportResponse;
 import com.manojlovski.carmarket.dto.response.AdminStatsResponse;
@@ -17,6 +18,8 @@ public interface AdminService {
     AdminAccountResponse unblockAccount(String id);
 
     PageResponse<CarResponse> listCars(AdminSearchRequest search);
+
+    CarResponse promoteCar(String id, CarPromotionRequest request);
 
     void deleteCar(String id);
 
