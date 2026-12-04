@@ -63,8 +63,10 @@ public class WebPageController {
     }
 
     // /profile and /account are old addresses the app itself moves to the settings page
-    @GetMapping({"/login", "/signup", "/verify-email", "/forgot-password", "/reset-password", "/my-cars", "/settings",
-            "/settings/{section}", "/admin", "/admin/{tab}", "/profile", "/account"})
+    // /terms and /privacy are here (so, noindex) only while their texts are drafts nobody has checked: move them
+    // out of this list, and out of robots.txt, once a lawyer has approved the final texts.
+    @GetMapping({"/login", "/signup", "/terms", "/privacy", "/verify-email", "/forgot-password", "/reset-password",
+            "/my-cars", "/favorites", "/settings", "/settings/{section}", "/admin", "/admin/{tab}", "/profile", "/account"})
     public ResponseEntity<String> privatePage(HttpServletRequest request) {
         return page(HttpStatus.OK, webPages.privatePage(request));
     }

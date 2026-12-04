@@ -226,8 +226,6 @@ h1, h2, h3 {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding-left: 20px;
-    border-left: 1px solid var(--border);
     color: var(--muted);
     font-size: .9rem;
 }
@@ -350,8 +348,19 @@ h1, h2, h3 {
     outline-offset: 2px;
 }
 
+/* The footer stays at the bottom of a short page: the page is a column and the main part takes what is left */
+#root {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
 main {
-    max-width: 1140px;
+    flex: 1;
+    width: 100%;
+    box-sizing: border-box;
+    /* 1140px of content plus the 28px padding on each side, as before the footer */
+    max-width: 1196px;
     margin: 0 auto;
     padding: 40px 28px 80px;
 }
@@ -2173,10 +2182,6 @@ textarea:focus {
         gap: 6px 18px;
     }
 
-    .nav-user {
-        padding-left: 14px;
-    }
-
     .nav-username {
         display: none;
     }
@@ -2202,11 +2207,6 @@ textarea:focus {
     #nav {
         gap: 6px 16px;
         margin-left: 0;
-    }
-
-    .nav-user {
-        padding-left: 0;
-        border-left: none;
     }
 
     main {
@@ -2662,4 +2662,373 @@ input[readonly] {
         padding: 12px 16px;
         font-size: .92rem;
     }
+}
+
+/* Seller location: a Leaflet map (LocationMap.jsx) */
+.location-map {
+    height: 300px;
+    width: 100%;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface-raised);
+    overflow: hidden;
+    /* Keeps Leaflet's panes below the sticky top bar and dropdowns */
+    position: relative;
+    z-index: 0;
+}
+
+.location-remove {
+    justify-self: start;
+    margin-top: 8px;
+}
+
+/* On the seller's page the map is a small extra in the contact box, not a feature of the page */
+.seller-contact .location-map {
+    height: 150px;
+    margin-top: 6px;
+    border-color: var(--border);
+    opacity: .92;
+}
+
+.location-search {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.location-search-row {
+    display: flex;
+    gap: 8px;
+}
+
+.location-search-row input {
+    flex: 1;
+    min-width: 0;
+}
+
+.location-search-note {
+    margin: 0;
+    font-size: .85rem;
+}
+
+.location-results {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+}
+
+.location-results li + li {
+    border-top: 1px solid var(--border);
+}
+
+.location-results button {
+    width: 100%;
+    padding: 10px 14px;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: .9rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.location-results button:hover,
+.location-results button:focus-visible {
+    background: var(--surface-raised);
+}
+
+/* The marker: a drop in the accent colour, drawn with CSS */
+.map-pin {
+    background: none;
+    border: none;
+}
+
+.map-pin::before {
+    content: "";
+    display: block;
+    width: 22px;
+    height: 22px;
+    margin: 0 3px;
+    border-radius: 50% 50% 50% 0;
+    background: var(--accent);
+    border: 3px solid #fff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
+    transform: rotate(-45deg);
+}
+
+.leaflet-container {
+    font: inherit;
+}
+
+.leaflet-control-attribution {
+    font-size: .7rem;
+}
+
+:root:not([data-theme="light"]) .leaflet-control-attribution {
+    background: rgba(18, 18, 21, .8);
+    color: var(--muted);
+}
+
+:root:not([data-theme="light"]) .leaflet-control-attribution a {
+    color: var(--accent);
+}
+
+@media (max-width: 640px) {
+    .location-map {
+        height: 260px;
+    }
+
+    .seller-contact .location-map {
+        height: 180px;
+    }
+}
+
+/* The enlarge / shrink button sits over a corner of the map (the zoom buttons are on the other side) */
+.map-frame {
+    position: relative;
+}
+
+.map-toggle {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+
+.map-toggle:hover,
+.map-toggle:focus-visible {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.map-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, .7);
+}
+
+.map-overlay-box {
+    position: relative;
+    width: min(1100px, 100%);
+}
+
+.map-overlay-box .location-map {
+    height: min(78vh, 760px);
+    opacity: 1;
+}
+
+@media (max-width: 640px) {
+    .map-overlay {
+        padding: 10px;
+    }
+
+    .map-overlay-box .location-map {
+        height: 80vh;
+    }
+}
+
+/* ---------- Footer ---------- */
+
+.footer {
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.footer-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px 40px;
+    max-width: 1196px;
+    margin: 0 auto;
+    padding: 32px 28px 16px;
+    box-sizing: border-box;
+}
+
+.footer-brand p {
+    margin: 8px 0 0;
+    font-size: .9rem;
+}
+
+.footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+}
+
+.footer-links a {
+    color: var(--muted);
+    font-size: .9rem;
+    text-decoration: none;
+}
+
+.footer-links a:hover,
+.footer-links a:focus-visible {
+    color: var(--text);
+}
+
+.footer-legal {
+    max-width: 1196px;
+    margin: 0 auto;
+    padding: 0 28px 28px;
+    box-sizing: border-box;
+    font-size: .8rem;
+}
+
+.footer-legal a {
+    color: inherit;
+}
+
+@media (max-width: 820px) {
+    .footer-inner {
+        padding: 24px 16px 12px;
+    }
+
+    .footer-legal {
+        padding: 0 16px 24px;
+    }
+}
+
+/* ---------- Legal pages and the agreement box when signing up ---------- */
+
+.terms-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: .9rem;
+}
+
+.terms-check input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 3px;
+    accent-color: var(--accent);
+}
+
+.legal {
+    max-width: 780px;
+    line-height: 1.65;
+}
+
+.legal h2 {
+    margin: 32px 0 8px;
+    font-size: 1.1rem;
+}
+
+.legal p,
+.legal ul {
+    margin: 0 0 12px;
+}
+
+.legal ul {
+    padding-left: 22px;
+}
+
+/* Loud on purpose: the legal texts are drafts and the ****** marks are things nobody must forget */
+.legal-warning {
+    margin-bottom: 24px;
+    padding: 14px 18px;
+    border: 3px solid #d00000;
+    border-radius: var(--radius);
+    background: #fff200;
+    color: #000;
+    font-weight: 700;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.legal-warning p {
+    margin: 8px 0;
+    font-size: 1.05rem;
+}
+
+.legal-todo {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: #fff200;
+    color: #000;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Favorites: the heart on a car card and the Save button on a car's page ---------- */
+
+.car-card {
+    position: relative;
+}
+
+.heart {
+    cursor: pointer;
+}
+
+.card-heart {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .55);
+    color: #fff;
+    backdrop-filter: blur(4px);
+    transition: transform .12s ease, background .12s ease;
+}
+
+.card-heart:hover,
+.card-heart:focus-visible {
+    background: rgba(0, 0, 0, .75);
+    transform: scale(1.08);
+}
+
+.card-heart.saved,
+.heart.with-label.saved {
+    color: #ff3b4e;
+}
+
+.heart.with-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    justify-self: start;
+}
+
+/* The heart sits over the photo's top right corner, where the year tag and photo count are not */
+
+/* ---------- Copy-link button (a car's page, a seller's page) ---------- */
+
+.share {
+    display: flex;
+}
+
+.share-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }

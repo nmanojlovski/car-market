@@ -2,6 +2,9 @@ package com.manojlovski.carmarket.dto.request;
 
 import com.manojlovski.carmarket.model.enums.City;
 import com.manojlovski.carmarket.model.enums.SellerType;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -24,5 +27,19 @@ public class CustomerRequest {
 
     @NotNull
     private SellerType sellerType;
+
+    // Optional spot on the map, shown to everyone on the seller's page. Both or neither.
+    @DecimalMin("-90")
+    @DecimalMax("90")
+    private Double latitude;
+
+    @DecimalMin("-180")
+    @DecimalMax("180")
+    private Double longitude;
+
+    @AssertTrue(message = "latitude and longitude must be given together")
+    private boolean isLocationComplete() {
+        return (latitude == null) == (longitude == null);
+    }
 
 }

@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface CarPhotoRepository extends JpaRepository<CarPhoto, String> {
 
@@ -23,9 +24,19 @@ public interface CarPhotoRepository extends JpaRepository<CarPhoto, String> {
     @Query("select coalesce(max(p.sortOrder), 0) from CarPhoto p where p.car.id = :carId")
     int findLastSortOrder(@Param("carId") String carId);
 
+    // A photo's thumbnail and type, without loading the photo itself
+    @Query("select p.thumbnail as thumbnail, p.contentType as contentType from CarPhoto p where p.id = :id")
+    Optional<ThumbnailRef> findThumbnailById(@Param("id") String id);
+
     interface PhotoRef {
         String getCarId();
 
         String getId();
+    }
+
+    interface ThumbnailRef {
+        byte[] getThumbnail();
+
+        String getContentType();
     }
 }

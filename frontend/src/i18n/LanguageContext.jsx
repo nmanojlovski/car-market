@@ -6,7 +6,7 @@ import {COLOR_NAMES, MK_API_MESSAGES, MK_VALIDATION_MESSAGES, TRANSLATIONS} from
 const LANGUAGE_KEY = 'car-market-language';
 const LanguageContext = createContext(null);
 
-// The saved choice, or Macedonian when the browser is set to it, otherwise English
+// The saved choice, otherwise Macedonian, whatever language the browser is set to
 function initialLanguage() {
     try {
         const saved = localStorage.getItem(LANGUAGE_KEY);
@@ -14,9 +14,9 @@ function initialLanguage() {
             return saved;
         }
     } catch {
-        // Storage can be unavailable; fall through to the browser language
+        // Storage can be unavailable; fall through to Macedonian
     }
-    return (navigator.language || '').toLowerCase().startsWith('mk') ? 'mk' : 'en';
+    return 'mk';
 }
 
 // "€16,800" in English, "16.800 €" or "1.030.000 ден." in Macedonian. Cents only show when there are any.

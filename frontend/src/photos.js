@@ -9,6 +9,12 @@ export function photoUrl(photoId) {
     return `/api/photos/${photoId}`;
 }
 
+// The small version (at most 640 pixels, about 30-60 KB) for car lists and strips of little pictures. The
+// server answers with the photo itself when it is small already.
+export function thumbUrl(photoId) {
+    return `/api/photos/${photoId}/thumbnail`;
+}
+
 // Throws if the browser can't open the file as an image (for example an iPhone HEIC photo on Windows)
 export async function shrinkPhoto(file) {
     // Modern browsers turn the bitmap the right way up, following the rotation the camera recorded

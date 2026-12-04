@@ -46,6 +46,8 @@ public class CustomerServiceImpl implements CustomerService {
         customer.setCity(customerRequest.getCity());
         customer.setPhone(customerRequest.getPhone());
         customer.setSellerType(customerRequest.getSellerType());
+        customer.setLatitude(roundLocation(customerRequest.getLatitude()));
+        customer.setLongitude(roundLocation(customerRequest.getLongitude()));
         customerRepository.save(customer);
 
         account.setCustomer(customer);
@@ -64,6 +66,8 @@ public class CustomerServiceImpl implements CustomerService {
         customer.setCity(customerRequest.getCity());
         customer.setPhone(customerRequest.getPhone());
         customer.setSellerType(customerRequest.getSellerType());
+        customer.setLatitude(roundLocation(customerRequest.getLatitude()));
+        customer.setLongitude(roundLocation(customerRequest.getLongitude()));
         customerRepository.save(customer);
 
         return mapToCustomerResponse(customer);
@@ -120,6 +124,11 @@ public class CustomerServiceImpl implements CustomerService {
         }
     }
 
+    // 5 decimals is about a metre: plenty for a pin on a business, and no more precise than a person can place it
+    private static Double roundLocation(Double degrees) {
+        return degrees == null ? null : Math.round(degrees * 100_000d) / 100_000d;
+    }
+
     private CustomerResponse mapToCustomerResponse(Customer customer) {
         return mapToCustomerResponses(List.of(customer)).getFirst();
     }
@@ -145,6 +154,8 @@ public class CustomerServiceImpl implements CustomerService {
         customerResponse.setCity(customer.getCity());
         customerResponse.setPhone(customer.getPhone());
         customerResponse.setSellerType(customer.getSellerType());
+        customerResponse.setLatitude(customer.getLatitude());
+        customerResponse.setLongitude(customer.getLongitude());
 
         customerResponse.setCarIds(carIds);
 

@@ -21,4 +21,11 @@ public interface CarPhotoService {
     void removePhoto(Car car, String photoId);
 
     CarPhoto getPhoto(String photoId);
+
+    // A photo as shown in a car list: a small JPEG, or the photo itself when it is small already. Made the first
+    // time it is asked for if it doesn't exist yet (photos from before thumbnails existed).
+    PhotoFile getThumbnail(String photoId);
+
+    record PhotoFile(byte[] data, String contentType) {
+    }
 }

@@ -2,8 +2,10 @@ import {useRef} from 'react';
 import {Link, useParams} from 'react-router-dom';
 import {ApiError} from '../api.js';
 import CarCard, {PinIcon} from '../components/CarCard.jsx';
+import ExpandableMap from '../components/ExpandableMap.jsx';
 import Pagination, {usePageParam, useStayWithinPages} from '../components/Pagination.jsx';
 import {LoadError, Loading} from '../components/PageParts.jsx';
+import ShareButtons from '../components/ShareButtons.jsx';
 import ReportButton from '../components/ReportButton.jsx';
 import {useLoad, useTitle} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
@@ -44,6 +46,7 @@ export default function SellerPage() {
 
     const {seller, cars} = data;
     const isMine = session?.account?.customerId === seller.id;
+    const hasLocation = seller.latitude != null && seller.longitude != null;
 
     return (
         <>
@@ -58,16 +61,21 @@ export default function SellerPage() {
                     <p className="muted">
                         {t('seller.since', {date: formatDate(seller.createdAt)})} · {t('seller.listings', {count: cars.totalItems})}
                     </p>
+                    <ShareButtons path={sellerPath(seller.id, seller.slug)}/>
                     {!isMine && (
                         <ReportButton target={{sellerId: seller.id}} label={t('report.seller')}
                                       title={t('report.sellerTitle', {name: seller.name})}/>
                     )}
                 </div>
-                {(seller.phone || seller.city) && (
+                {(seller.phone || seller.city || hasLocation) && (
                     <div className="seller-contact">
                         <h2>{t('seller.contact')}</h2>
                         {seller.phone && <a className="seller-phone" href={`tel:${seller.phone}`}>{seller.phone}</a>}
                         {seller.city && <span className="seller-city"><PinIcon/>{cityName(seller.city)}</span>}
+                        {hasLocation && (
+                            <ExpandableMap position={{lat: seller.latitude, lng: seller.longitude}}
+                                           label={t('seller.locationOf', {name: seller.name})}/>
+                        )}
                     </div>
                 )}
             </section>

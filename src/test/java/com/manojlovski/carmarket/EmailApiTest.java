@@ -74,9 +74,9 @@ class EmailApiTest extends IntegrationTest {
         User user = signUpUnverified();
         assertThat(me(user).isEmailVerified()).isFalse();
 
-        String email = awaitEmail(output, emailOf(user), "Confirm your email", 1);
-        assertThat(email).contains("Hi " + user.username()).contains("within 2 hours of signing up")
-                .contains("the account will be deleted");
+        String email = awaitEmail(output, emailOf(user), "Потврди ја е-поштата", 1);
+        assertThat(email).contains("Здраво " + user.username()).contains("во рок од 2 часа од регистрацијата")
+                .contains("сметката ќе биде избришана");
         String token = token(email, "verify-email");
 
         ResponseEntity<VerifyEmailResponse> verified = rest.postForEntity("/api/accounts/verify-email",
@@ -96,7 +96,7 @@ class EmailApiTest extends IntegrationTest {
     @Test
     void anExpiredLinkSaysSo(CapturedOutput output) {
         User user = signUpUnverified();
-        String token = token(awaitEmail(output, emailOf(user), "Confirm your email", 1), "verify-email");
+        String token = token(awaitEmail(output, emailOf(user), "Потврди ја е-поштата", 1), "verify-email");
         changeLinks(user, link -> link.setExpiresAt(Instant.now().minusSeconds(1)));
 
         assertError(verify(token), BAD_REQUEST, AccountEmailServiceImpl.LINK_EXPIRED);
@@ -107,14 +107,14 @@ class EmailApiTest extends IntegrationTest {
     void sendingAgainWaitsAMinuteStopsAtFiveADayAndReplacesTheOldLink(CapturedOutput output) {
         User user = signUpUnverified();
         String address = emailOf(user);
-        String first = token(awaitEmail(output, address, "Confirm your email", 1), "verify-email");
+        String first = token(awaitEmail(output, address, "Потврди ја е-поштата", 1), "verify-email");
 
         // The sign-up email went out less than a minute ago
         assertError(resend(user), TOO_MANY_REQUESTS, "Wait a minute before asking for another email");
 
         oneMinuteLater(user);
         assertThat(resend(user).getStatusCode()).isEqualTo(NO_CONTENT);
-        String second = token(awaitEmail(output, address, "Confirm your email", 2), "verify-email");
+        String second = token(awaitEmail(output, address, "Потврди ја е-поштата", 2), "verify-email");
         assertThat(second).isNotEqualTo(first);
         assertError(verify(first), BAD_REQUEST, AccountEmailServiceImpl.LINK_USED);
 
@@ -126,7 +126,7 @@ class EmailApiTest extends IntegrationTest {
         oneMinuteLater(user);
         assertError(resend(user), TOO_MANY_REQUESTS, "You can get at most 5 of these emails a day");
 
-        String last = token(awaitEmail(output, address, "Confirm your email", 5), "verify-email");
+        String last = token(awaitEmail(output, address, "Потврди ја е-поштата", 5), "verify-email");
         assertThat(verify(last).getStatusCode()).isEqualTo(OK);
         assertError(resend(user), CONFLICT, "Your email is already confirmed");
     }
@@ -134,7 +134,7 @@ class EmailApiTest extends IntegrationTest {
     @Test
     void aLinkSentLateEndsWithTheAccountAndNoneIsSentOnceTheTimeIsUp(CapturedOutput output) {
         User user = signUpUnverified();
-        awaitEmail(output, emailOf(user), "Confirm your email", 1);
+        awaitEmail(output, emailOf(user), "Потврди ја е-поштата", 1);
         Instant signedUp = Instant.now().minus(Duration.ofMinutes(110));
         setSignedUp(user, signedUp);
         oneMinuteLater(user);
@@ -163,7 +163,7 @@ class EmailApiTest extends IntegrationTest {
 
         User user = signUp();
         forgot(emailOf(user));
-        String token = token(awaitEmail(output, emailOf(user), "Choose a new Car Market password", 1), "reset-password");
+        String token = token(awaitEmail(output, emailOf(user), "Нова лозинка за Car Market", 1), "reset-password");
         assertError(reset(token, tooLong), BAD_REQUEST, null);
         // 36 Cyrillic letters are 72 bytes, which is fine
         assertThat(reset(token, "лозинка".repeat(5) + "а").getStatusCode()).isEqualTo(NO_CONTENT);
@@ -186,7 +186,7 @@ class EmailApiTest extends IntegrationTest {
         assertError(as(user).postForEntity("/api/reports", Map.of("carId", carId, "reason", "SPAM"), Map.class),
                 FORBIDDEN, SecurityContext.EMAIL_NOT_VERIFIED);
 
-        verify(token(awaitEmail(output, emailOf(user), "Confirm your email", 1), "verify-email"));
+        verify(token(awaitEmail(output, emailOf(user), "Потврди ја е-поштата", 1), "verify-email"));
         assertThat(as(user).postForEntity("/api/customers", customerBody("Confirmed"), String.class).getStatusCode())
                 .isEqualTo(CREATED);
         assertThat(as(user).postForEntity("/api/reports", Map.of("carId", carId, "reason", "SPAM"), String.class)
@@ -202,8 +202,8 @@ class EmailApiTest extends IntegrationTest {
         assertThat(forgot(address.toUpperCase()).getStatusCode()).isEqualTo(NO_CONTENT);
         assertThat(forgot(nobody).getStatusCode()).isEqualTo(NO_CONTENT);
 
-        String email = awaitEmail(output, address, "Choose a new Car Market password", 1);
-        assertThat(email).contains("The link works for 1 hour").contains("Your password hasn't been changed");
+        String email = awaitEmail(output, address, "Нова лозинка за Car Market", 1);
+        assertThat(email).contains("Линкот важи 1 час").contains("Лозинката не е сменета");
         assertThat(output.getAll()).doesNotContain("Email to " + nobody);
 
         String token = token(email, "reset-password");
@@ -213,7 +213,7 @@ class EmailApiTest extends IntegrationTest {
                 .getStatusCode()).isEqualTo(OK);
         assertError(reset(token, "another-password"), BAD_REQUEST, AccountEmailServiceImpl.LINK_USED);
 
-        assertThat(awaitEmail(output, address, "Your Car Market password was changed", 1))
+        assertThat(awaitEmail(output, address, "Лозинката на Car Market е сменета", 1))
                 .contains("https://cars.example/forgot-password");
     }
 
@@ -223,7 +223,7 @@ class EmailApiTest extends IntegrationTest {
         String address = emailOf(user);
 
         forgot(address);
-        String expired = token(awaitEmail(output, address, "Choose a new Car Market password", 1), "reset-password");
+        String expired = token(awaitEmail(output, address, "Нова лозинка за Car Market", 1), "reset-password");
         changeLinks(user, link -> {
             if (link.getPurpose() == EmailTokenPurpose.RESET_PASSWORD) {
                 link.setExpiresAt(Instant.now().minusSeconds(1));
@@ -233,7 +233,7 @@ class EmailApiTest extends IntegrationTest {
 
         oneMinuteLater(user);
         forgot(address);
-        String token = token(awaitEmail(output, address, "Choose a new Car Market password", 2), "reset-password");
+        String token = token(awaitEmail(output, address, "Нова лозинка за Car Market", 2), "reset-password");
         assertThat(reset(token, "brand-new-password").getStatusCode()).isEqualTo(NO_CONTENT);
         // The link reached the inbox, so the email counts as confirmed
         AccountResponse account = rest.withBasicAuth(user.username(), "brand-new-password")
@@ -320,12 +320,25 @@ class EmailApiTest extends IntegrationTest {
     void linksStartWithTheSitesAddressWhateverHostTheRequestNames(CapturedOutput output) throws IOException {
         String username = "host-" + UUID.randomUUID().toString().substring(0, 8);
         String json = "{\"username\":\"" + username + "\",\"email\":\"" + username + "@example.com\",\"password\":\""
-                + PASSWORD + "\"}";
+                + PASSWORD + "\",\"termsAccepted\":true}";
 
         assertThat(postWithHost("/api/accounts", "evil.example", json)).isEqualTo(CREATED.value());
 
-        String email = awaitEmail(output, username + "@example.com", "Confirm your email", 1);
+        String email = awaitEmail(output, username + "@example.com", "Потврди ја е-поштата", 1);
         assertThat(email).contains("https://cars.example/verify-email?token=").doesNotContain("evil.example");
+    }
+
+    @Test
+    void emailsAreInEnglishWhenTheRequestAsksForEnglishFirst(CapturedOutput output) {
+        String username = "en-" + UUID.randomUUID().toString().substring(0, 8);
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.ACCEPT_LANGUAGE, "en-US,en;q=0.9");
+        assertThat(rest.postForEntity("/api/accounts",
+                new HttpEntity<>(accountBody(username, username + "@example.com"), headers), String.class)
+                .getStatusCode()).isEqualTo(CREATED);
+
+        String email = awaitEmail(output, username + "@example.com", "Confirm your email", 1);
+        assertThat(email).contains("Hi " + username).contains("Confirm it within 2 hours of signing up");
     }
 
     @Test
