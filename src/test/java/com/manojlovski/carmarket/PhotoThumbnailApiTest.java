@@ -46,6 +46,17 @@ class PhotoThumbnailApiTest extends IntegrationTest {
     }
 
     @Test
+    void aHugePictureIsReadAtAboutTheThumbnailsSize() throws IOException {
+        // Every 3rd pixel is read (1667 x 1000), so the whole 5000 x 3000 picture is never in memory
+        String photoId = addPhoto(image(5000, 3000, "png", false));
+
+        BufferedImage small = ImageIO.read(new ByteArrayInputStream(
+                rest.getForObject("/api/photos/" + photoId + "/thumbnail", byte[].class)));
+        assertThat(small.getWidth()).isEqualTo(640);
+        assertThat(small.getHeight()).isEqualTo(384);
+    }
+
+    @Test
     void aPhotoThatIsSmallAlreadyIsUsedAsItIs() throws IOException {
         byte[] small = image(300, 200, "png", false);
         String photoId = addPhoto(small);

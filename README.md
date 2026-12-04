@@ -441,6 +441,8 @@ Clients written for the earlier API need these changes:
 - `GET /api/customers`, the list of all sellers, needs a login; `GET /api/customers/{id}` stays public.
 - New accounts must confirm their email before `POST /api/customers`, `POST /api/cars` and `POST /api/reports`
   (403 until then), and `PUT /api/accounts/{id}` no longer changes the email.
+- Signing up (`POST /api/accounts`) needs `termsAccepted: true`, agreeing to the Terms of Use and the Privacy
+  Policy (400 otherwise).
 
 Usernames can no longer contain `@`. Accounts made before that rule keep theirs, and logging in with
 something that contains `@` looks for a matching email first.

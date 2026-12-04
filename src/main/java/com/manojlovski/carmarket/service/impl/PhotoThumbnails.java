@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
@@ -52,7 +53,14 @@ public final class PhotoThumbnails {
                 if (Math.max(width, height) <= MAX_SIDE || (long) width * height > MAX_PIXELS) {
                     return USE_ORIGINAL;
                 }
-                byte[] thumbnail = toJpeg(scale(reader.read(0), width, height));
+                // Read only every n-th pixel of a big photo, which keeps at least twice the thumbnail's size for
+                // a smooth result but never needs the whole picture in memory (6000 x 6000 pixels would be about
+                // 140 MB, and several uploads at once could use up the server's memory)
+                ImageReadParam parameters = reader.getDefaultReadParam();
+                int step = Math.max(1, Math.max(width, height) / (2 * MAX_SIDE));
+                parameters.setSourceSubsampling(step, step, 0, 0);
+                BufferedImage picture = reader.read(0, parameters);
+                byte[] thumbnail = toJpeg(scale(picture, picture.getWidth(), picture.getHeight()));
                 return thumbnail.length < original.length ? thumbnail : USE_ORIGINAL;
             } finally {
                 reader.dispose();

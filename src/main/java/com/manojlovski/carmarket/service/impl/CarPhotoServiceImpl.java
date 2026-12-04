@@ -123,6 +123,13 @@ public class CarPhotoServiceImpl implements CarPhotoService {
     @Override
     @Transactional
     public PhotoFile getThumbnail(String photoId) {
+        // Usually the thumbnail is there, and the photo itself (up to 5 MB) needn't be read at all
+        byte[] stored = carPhotoRepository.findThumbnailById(photoId)
+                .orElseThrow(() -> new NotFoundException("Photo with the id: " + photoId + " not found"))
+                .getThumbnail();
+        if (stored != null && stored.length > 0) {
+            return new PhotoFile(stored, "image/jpeg");
+        }
         CarPhoto photo = carPhotoRepository.findById(photoId)
                 .orElseThrow(() -> new NotFoundException("Photo with the id: " + photoId + " not found"));
         if (photo.getThumbnail() == null) {
