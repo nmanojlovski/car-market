@@ -109,7 +109,9 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public CarResponse promoteCar(String id, CarPromotionRequest request) {
-        Car car = carRepository.findById(id)
+        // Locked like a seller's edit (CarServiceImpl.update): saving writes every column, so without the lock
+        // one of the two could write back the other's old values
+        Car car = carRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new NotFoundException("Car with the id: " + id + " not found"));
         if (request.getHighlighted() != null) {
             car.setHighlighted(request.getHighlighted());

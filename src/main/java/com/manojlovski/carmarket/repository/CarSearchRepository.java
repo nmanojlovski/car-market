@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 
 // Finds cars matching the filters of GET /api/cars, one page at a time. Every filter is optional; they are
 // combined with AND. The public search also moves sponsored cars up (SponsoredPlacement).
@@ -137,7 +138,7 @@ public class CarSearchRepository {
             filters.add(cb.not(cb.exists(blockedOwner)));
         }
         if (StringUtils.hasText(search.getQ())) {
-            String pattern = "%" + escapeLike(search.getQ().trim().toLowerCase()) + "%";
+            String pattern = "%" + escapeLike(search.getQ().trim().toLowerCase(Locale.ROOT)) + "%";
             List<Predicate> matches = new ArrayList<>(List.of(
                     cb.like(cb.lower(car.get("brand")), pattern, '\\'),
                     cb.like(cb.lower(car.get("model")), pattern, '\\'),
@@ -151,7 +152,7 @@ public class CarSearchRepository {
             filters.add(cb.equal(car.get("brand"), search.getBrand()));
         }
         if (StringUtils.hasText(search.getColor())) {
-            filters.add(cb.equal(cb.lower(car.get("color")), search.getColor().trim().toLowerCase()));
+            filters.add(cb.equal(cb.lower(car.get("color")), search.getColor().trim().toLowerCase(Locale.ROOT)));
         }
         Currency priceCurrency = search.getPriceCurrency() != null ? search.getPriceCurrency() : Currency.EUR;
         if (search.getMinPrice() != null) {

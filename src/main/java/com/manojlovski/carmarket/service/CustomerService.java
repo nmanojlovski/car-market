@@ -2,7 +2,6 @@ package com.manojlovski.carmarket.service;
 
 import com.manojlovski.carmarket.dto.request.CustomerRequest;
 import com.manojlovski.carmarket.dto.response.CustomerResponse;
-import com.manojlovski.carmarket.model.CustomerLogo;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -23,5 +22,9 @@ public interface CustomerService {
 
     CustomerResponse deleteLogo(String id);
 
-    CustomerLogo getLogo(String id);
+    Logo getLogo(String id);
+
+    // A logo's picture and the address it is served at now (logoUrl), whose ?v= changes with every new logo
+    record Logo(byte[] data, String contentType, String url) {
+    }
 }

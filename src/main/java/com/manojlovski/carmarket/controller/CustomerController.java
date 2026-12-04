@@ -2,7 +2,6 @@ package com.manojlovski.carmarket.controller;
 
 import com.manojlovski.carmarket.dto.request.CustomerRequest;
 import com.manojlovski.carmarket.dto.response.CustomerResponse;
-import com.manojlovski.carmarket.model.CustomerLogo;
 import com.manojlovski.carmarket.service.CustomerService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -59,13 +58,12 @@ public class CustomerController {
     // in responses), so that address may be cached for good; any other address is checked again each time.
     @GetMapping("/{id}/logo")
     public ResponseEntity<byte[]> getLogo(@PathVariable String id, @RequestParam(required = false) Long v) {
-        CustomerLogo logo = customerService.getLogo(id);
-        String current = customerService.findById(id).getLogoUrl();
-        boolean versioned = v != null && current != null && current.endsWith("?v=" + v);
+        CustomerService.Logo logo = customerService.getLogo(id);
+        boolean versioned = v != null && logo.url().endsWith("?v=" + v);
         return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(logo.getContentType()))
+                .contentType(MediaType.parseMediaType(logo.contentType()))
                 .cacheControl(versioned ? CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable() : CacheControl.noCache())
-                .body(logo.getData());
+                .body(logo.data());
     }
 
     @GetMapping

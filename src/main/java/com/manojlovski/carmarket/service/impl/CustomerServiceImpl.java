@@ -40,6 +40,7 @@ public class CustomerServiceImpl implements CustomerService {
     // The web page looks for these
     public static final String ONLY_COMPANIES_HAVE_LOGOS = "Only companies can add a logo";
     public static final int MAX_LOGO_MEGABYTES = 2;
+    public static final String LOGO_TOO_LARGE = "The logo can be at most " + MAX_LOGO_MEGABYTES + " MB";
 
     private final CustomerRepository customerRepository;
     private final CustomerLogoRepository customerLogoRepository;
@@ -72,7 +73,7 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional
     public CustomerResponse updateCustomer(String id, CustomerRequest customerRequest) {
-        Customer customer = findCustomer(id);
+        Customer customer = findCustomerForUpdate(id);
         requireOwnCustomer(customer);
 
         customer.setName(customerRequest.getName());
@@ -92,15 +93,14 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional
     public CustomerResponse setLogo(String id, MultipartFile file) {
-        Customer customer = findCustomer(id);
+        Customer customer = findCustomerForUpdate(id);
         requireOwnCustomer(customer);
         if (customer.getSellerType() != SellerType.COMPANY) {
             throw new ConflictException(ONLY_COMPANIES_HAVE_LOGOS);
         }
         byte[] data = readBytes(file);
         if (data.length > MAX_LOGO_MEGABYTES * 1024 * 1024) {
-            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
-                    "The logo can be at most " + MAX_LOGO_MEGABYTES + " MB");
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, LOGO_TOO_LARGE);
         }
         String contentType = CarPhotoServiceImpl.detectImageType(data);
         if (contentType == null) {
@@ -120,7 +120,7 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional
     public CustomerResponse deleteLogo(String id) {
-        Customer customer = findCustomer(id);
+        Customer customer = findCustomerForUpdate(id);
         requireOwnCustomer(customer);
         removeLogo(customer);
         customerRepository.save(customer);
@@ -130,14 +130,16 @@ public class CustomerServiceImpl implements CustomerService {
     // Hidden with the rest of a blocked seller's page, except from admins
     @Override
     @Transactional(readOnly = true)
-    public CustomerLogo getLogo(String id) {
+    public Logo getLogo(String id) {
         Customer customer = findCustomer(id);
         boolean hidden = !securityContext.isAdmin() && accountRepository.existsByCustomerIdAndBlockedTrue(id);
-        if (hidden || SellerLogos.url(customer) == null) {
+        String url = SellerLogos.url(customer);
+        if (hidden || url == null) {
             throw new NotFoundException("Logo of the customer with the id: " + id + " not found");
         }
-        return customerLogoRepository.findById(id)
+        CustomerLogo logo = customerLogoRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Logo of the customer with the id: " + id + " not found"));
+        return new Logo(logo.getData(), logo.getContentType(), url);
     }
 
     private void removeLogo(Customer customer) {
@@ -189,6 +191,12 @@ public class CustomerServiceImpl implements CustomerService {
 
     private Customer findCustomer(String id) {
         return customerRepository.findById(id).orElseThrow(
+                () -> new NotFoundException("Customer with the id: " + id + " not found")
+        );
+    }
+
+    private Customer findCustomerForUpdate(String id) {
+        return customerRepository.findByIdForUpdate(id).orElseThrow(
                 () -> new NotFoundException("Customer with the id: " + id + " not found")
         );
     }
