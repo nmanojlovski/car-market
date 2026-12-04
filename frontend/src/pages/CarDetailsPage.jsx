@@ -1,16 +1,18 @@
 import {useEffect, useState} from 'react';
 import {Link, useParams} from 'react-router-dom';
 import {ApiError} from '../api.js';
+import HeartButton from '../components/HeartButton.jsx';
 import CarArt from '../components/CarArt.jsx';
 import {PinIcon} from '../components/CarCard.jsx';
 import {SellerLogo} from '../components/CompanyLogo.jsx';
 import {LoadError, Loading} from '../components/PageParts.jsx';
+import ShareButtons from '../components/ShareButtons.jsx';
 import ReportButton from '../components/ReportButton.jsx';
 import {paintFor} from '../constants.js';
 import {useLoad, useTitle} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
 import {carPath, idFromKey, sellerPath, useCanonicalPath} from '../paths.js';
-import {photoUrl} from '../photos.js';
+import {photoUrl, thumbUrl} from '../photos.js';
 import {useSession} from '../session/SessionContext.jsx';
 
 // Big photo with arrows (and the keyboard's left and right keys) plus a row of thumbnails
@@ -55,7 +57,7 @@ function Gallery({car}) {
                     {photos.map((photoId, photoIndex) => (
                         <button key={photoId} type="button" className={photoIndex === index ? 'active' : ''}
                                 aria-label={`${photoIndex + 1} / ${count}`} onClick={() => setIndex(photoIndex)}>
-                            <img src={photoUrl(photoId)} alt="" loading="lazy"/>
+                            <img src={thumbUrl(photoId)} alt="" loading="lazy"/>
                         </button>
                     ))}
                 </div>
@@ -121,6 +123,8 @@ export default function CarDetailsPage() {
                     )}
                     <p className="muted">{t('details.listed', {date: formatDate(car.createdAt)})}</p>
                     {isMine && <Link className="button" to={`/my-cars?edit=${car.id}`}>{t('details.edit')}</Link>}
+                    {!isMine && <HeartButton carId={car.id} withLabel/>}
+                    <ShareButtons path={carPath(car)}/>
                     <section className="seller-box">
                         <h2>{t('details.seller')}</h2>
                         <span>

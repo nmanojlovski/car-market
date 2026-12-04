@@ -1,6 +1,6 @@
 package com.manojlovski.carmarket.model.enums;
 
-// The 80 municipalities of North Macedonia, where a car is being sold. The ten of the City of Skopje are
+// The 80 municipalities of Macedonia, where a car is being sold. The ten of the City of Skopje are
 // AERODROM, BUTEL, CAIR, CENTAR, GAZI_BABA, GJORCE_PETROV, KARPOS, KISELA_VODA, SARAJ and SUTO_ORIZARI.
 // The web page shows their names in Macedonian and English (frontend/src/municipalities.js).
 public enum Municipality {

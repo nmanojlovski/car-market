@@ -1,4 +1,4 @@
-// The 80 municipalities of North Macedonia: [code used by the API, Macedonian name, English name].
+// The 80 municipalities of Macedonia: [code used by the API, Macedonian name, English name].
 // Listed in Macedonian alphabetical order (А Б В Г Д Ѓ Е Ж З Ѕ И Ј К Л Љ М Н Њ О П Р С Т Ќ У Ф Х Ц Ч Џ Ш).
 export const MUNICIPALITIES = [
     ['AERODROM', 'Аеродром', 'Aerodrom'],

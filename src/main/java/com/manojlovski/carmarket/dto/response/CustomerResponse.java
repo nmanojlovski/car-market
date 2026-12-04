@@ -24,6 +24,11 @@ public class CustomerResponse {
 
     private SellerType sellerType;
 
+    // The seller's spot on the map; both null when they haven't set one
+    private Double latitude;
+
+    private Double longitude;
+
     // Where the company's logo is served (an address on this site), or null without one
     private String logoUrl;
 

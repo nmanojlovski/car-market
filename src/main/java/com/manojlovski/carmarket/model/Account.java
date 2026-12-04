@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import java.time.Instant;
 
 @EqualsAndHashCode(callSuper = true)
 @EntityListeners(AuditingEntityListener.class)
@@ -29,6 +30,14 @@ public class Account extends BaseModel {
 
     @Column(nullable = false)
     private String password;
+
+    // When this account agreed to the Terms of Use and the Privacy Policy while signing up, and the version of
+    // them (see AccountServiceImpl.TERMS_VERSION). Both null for accounts made before the terms existed.
+    @Column(name = "terms_accepted_at")
+    private Instant termsAcceptedAt;
+
+    @Column(name = "terms_version", length = 20)
+    private String termsVersion;
 
     @OneToOne
     @JoinColumn(name = "customer_id", referencedColumnName = "id")

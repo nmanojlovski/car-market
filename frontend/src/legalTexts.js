@@ -1,0 +1,311 @@
+// The Terms of Use and the Privacy Policy, in Macedonian and English (see pages/LegalPage.jsx).
+//
+// ************************************************************************************************************
+// ***  THESE ARE DRAFTS. NO LAWYER HAS READ THEM. THEY ARE NOT LEGAL ADVICE AND MUST NOT GO LIVE AS THEY ARE.  ***
+// ***  Every piece of text between six asterisks (******) is something that is missing or must be checked:    ***
+// ***  the owner's real details, the legal basis, the retention times, the court, the hosting company.        ***
+// ***  The page shows these in a yellow box. Search this file for "******" to find them all.                  ***
+// ***  When the final texts are approved: replace them here, remove the warning banner (LegalPage.jsx),       ***
+// ***  change AccountServiceImpl.TERMS_VERSION, and take /terms and /privacy out of the noindex list           ***
+// ***  (WebPageController) and out of robots.txt (SitemapController).                                         ***
+// ************************************************************************************************************
+//
+// A section is {h: heading, p: [paragraphs], items: [bullet points]}; both p and items are optional.
+
+const TODO_LAWYER_MK = '****** ДА СЕ ПРОВЕРИ ОД АДВОКАТ ******';
+const TODO_LAWYER_EN = '****** TO BE CHECKED BY A LAWYER ******';
+
+export const LEGAL = {
+    mk: {
+        terms: {
+            title: 'Услови за користење',
+            updated: 'Последна измена: ****** ДАТУМ ******',
+            sections: [
+                {
+                    h: '1. Кои сме ние',
+                    p: [
+                        'Car Market („сајтот“) е огласник за половни автомобили во Македонија. Го води ****** ИМЕ НА ФИРМАТА ИЛИ ЛИЦЕТО КОЕ ГО ВОДИ САЈТОТ ******, со адреса ****** АДРЕСА ******, ЕМБС/ЕДБ ****** БРОЈ ******.',
+                        'Контакт: ****** Е-ПОШТА ЗА КОНТАКТ ******.',
+                    ],
+                },
+                {
+                    h: '2. За што служи сајтот',
+                    p: [
+                        'Сајтот им овозможува на продавачите да објавуваат огласи за автомобили, а на купувачите да ги пребаруваат. Car Market е само огласник: не е страна во договорот за купопродажба, не ги проверува возилата и не гарантира за точноста на огласите, за цените или за сопственоста на возилата.',
+                        'Купопродажбата ја договараат директно купувачот и продавачот, на своја одговорност. Препорачуваме возилото да се прегледа и документите да се проверат пред плаќање.',
+                    ],
+                },
+                {
+                    h: '3. Профил',
+                    items: [
+                        'Профил може да отвори лице постаро од 18 години. ' + TODO_LAWYER_MK,
+                        'Податоците при регистрација мора да бидат точни. Е-поштата се потврдува со линк што важи 2 часа, во спротивно профилот се брише.',
+                        'Лозинката ја чуваш во тајност и си одговорен за сè што се прави преку твојот профил.',
+                        'Профилот можеш да го избришеш во секое време од „Поставки на профилот“. Со тоа се бришат и твојот профил на продавач и твоите огласи.',
+                    ],
+                },
+                {
+                    h: '4. Огласи',
+                    items: [
+                        'Огласот мора да биде вистинит и за возило што навистина го продаваш или имаш право да го продаваш.',
+                        'Фотографиите ги качуваш само ако имаш право да ги користиш. Со објавувањето ни даваш дозвола да ги прикажуваме на сајтот.',
+                        'Јавни се: името на продавачот, типот, градот, телефонот (ако го внесеш), пинот на мапата (ако го ставиш) и огласите.',
+                        'Може да го отстраниме секој оглас или профил што ги крши овие услови, без претходно известување. ' + TODO_LAWYER_MK,
+                    ],
+                },
+                {
+                    h: '5. Што е забрането',
+                    items: [
+                        'Лажни, измамнички или повеќекратни огласи за истото возило.',
+                        'Туѓи фотографии или лични податоци без дозвола.',
+                        'Навредлива, незаконска или збунувачка содржина, и реклами што не се за возила.',
+                        'Автоматско собирање на огласи и податоци од сајтот, и обиди за нарушување на неговата работа.',
+                    ],
+                },
+                {
+                    h: '6. Пријави и модерација',
+                    p: ['Секој најавен корисник може да пријави оглас или продавач. Администраторите ги разгледуваат пријавите и можат да отстранат оглас или да блокираат профил. ****** ДА СЕ ОПИШЕ ПОСТАПКА ЗА ЖАЛБА НА ОДЛУКА ЗА БЛОКИРАЊЕ, АКО ПОСТОИ ******'],
+                },
+                {
+                    h: '7. Одговорност',
+                    p: ['Сајтот се нуди „каков што е“. Не одговараме за штета што произлегува од огласи, од зделки меѓу корисниците или од прекин на работата на сајтот, до степенот што го дозволува законот. ' + TODO_LAWYER_MK],
+                },
+                {
+                    h: '8. Измени на условите',
+                    p: ['Условите може да се менуваат. Датумот на последната измена е на врвот. При значајна промена ќе те известиме на сајтот или по е-пошта. ****** ДА СЕ ОДЛУЧИ КАКО ТОЧНО СЕ ИЗВЕСТУВА ******'],
+                },
+                {
+                    h: '9. Применливо право и спорови',
+                    p: ['Се применува правото на Република ****** ДРЖАВА ****** (Македонија). За споровите е надлежен ****** НАДЛЕЖЕН СУД ******. ' + TODO_LAWYER_MK],
+                },
+            ],
+        },
+        privacy: {
+            title: 'Политика за приватност',
+            updated: 'Последна измена: ****** ДАТУМ ******',
+            sections: [
+                {
+                    h: '1. Кој ги обработува податоците',
+                    p: ['Контролор на личните податоци е ****** ИМЕ НА ФИРМАТА ИЛИ ЛИЦЕТО ******, ****** АДРЕСА ******. Контакт за прашања за податоци: ****** Е-ПОШТА ******. ****** ДАЛИ Е ПОТРЕБНО ОДРЕДЕНО ЛИЦЕ ЗА ЗАШТИТА НА ЛИЧНИТЕ ПОДАТОЦИ? ПРОВЕРИ СО АДВОКАТ ******'],
+                },
+                {
+                    h: '2. Кои податоци ги собираме',
+                    items: [
+                        'Сметка: корисничко име, е-пошта и лозинка. Лозинката се чува само како хеш, никогаш во читлива форма.',
+                        'Профил на продавач (незадолжително): име, тип на продавач, телефон, град и пин на мапата.',
+                        'Огласи: податоци за возилото, опис и фотографии.',
+                        'Пријави што ги поднесуваш против огласи или продавачи.',
+                        'Кога се согласи: датум и верзија на условите што си ги прифатил при регистрација.',
+                        'Технички податоци: IP-адреса и запис на барања на серверот. ****** ДА СЕ ПОТВРДИ ШТО ТОЧНО СЕ ЧУВА ВО ЛОГОВИТЕ И КОЛКУ ДОЛГО ******',
+                    ],
+                },
+                {
+                    h: '3. Зошто ги користиме и врз која основа',
+                    items: [
+                        'За да имаш сметка и да објавуваш огласи (извршување на договорот за користење).',
+                        'За да ти испратиме е-пошта за потврда и за нова лозинка (извршување на договорот).',
+                        'За заштита од злоупотреби, измами и за модерација (легитимен интерес).',
+                        'За чување на доказ дека си ги прифатил условите (легитимен интерес).',
+                        '****** ПРАВНАТА ОСНОВА ЗА СЕКОЈА ЦЕЛ ДА ГО ПОТВРДИ АДВОКАТ ******',
+                    ],
+                },
+                {
+                    h: '4. Што е јавно',
+                    p: ['Името на продавачот, типот, градот, телефонот, пинот на мапата и огласите ги гледа секој што ќе ја отвори страницата, дури и без регистрација. Пинот на мапата ставај го на деловниот простор, а не на домашна адреса. Е-поштата и лозинката никогаш не се јавни.'],
+                },
+                {
+                    h: '5. Колку долго ги чуваме',
+                    items: [
+                        'Профил со непотврдена е-пошта се брише по 2 часа.',
+                        'Линковите во е-пошта се бришат по 7 дена.',
+                        'Сметката, профилот на продавач и огласите се бришат кога ќе го избришеш профилот. ****** ДАЛИ ПОДАТОЦИ СЕ ЧУВААТ ПОДОЛГО (РЕЗЕРВНИ КОПИИ, ЗАКОНСКИ РОКОВИ)? КОЛКУ? ******',
+                        '****** РОК ЗА ЧУВАЊЕ НА ПРИЈАВИТЕ И НА ЛОГОВИТЕ ******',
+                    ],
+                },
+                {
+                    h: '6. Со кого ги споделуваме',
+                    items: [
+                        'Resend (испраќање на е-пошта): ја добива твојата е-пошта и текстот на пораката. ****** ПРОВЕРИ ДАЛИ РАБОТИ ВО ЕУ ИЛИ ВО САД И ДАЛИ ТРЕБА ДОГОВОР ЗА ОБРАБОТКА ******',
+                        'OpenStreetMap (мапи и пребарување на локација): добива твоја IP-адреса кога се вчитува мапа или се бара место. Не им праќаме друг податок за тебе.',
+                        '****** ИМЕ НА ХОСТИНГ ПРОВАЈДЕРОТ ГДЕ РАБОТИ САЈТОТ И ГДЕ СЕ ЧУВААТ ПОДАТОЦИТЕ ******',
+                        'Државни органи, ако законот тоа го бара.',
+                        'Не ги продаваме твоите податоци и не ги користиме за рекламирање. ****** ПОТВРДИ ДА ОДГОВАРА НА ВИСТИНАТА ******',
+                    ],
+                },
+                {
+                    h: '7. Колачиња и складирање во прелистувачот',
+                    p: ['Сајтот не користи колачиња за следење и не користи аналитика. Во прелистувачот се чуваат само јазикот и темата што си ги избрал, и (додека си најавен) податоците за најава, до одјава или затворање на картичката. ****** ПОТВРДИ ДАЛИ Е ПОТРЕБЕН БАНЕР ЗА КОЛАЧИЊА ******'],
+                },
+                {
+                    h: '8. Твои права',
+                    items: [
+                        'Да побараш увид во твоите податоци и копија од нив.',
+                        'Да ги поправиш податоците (профилот и огласите ги менуваш сам во Поставки).',
+                        'Да ги избришеш (профилот можеш да го избришеш сам во Поставки).',
+                        'Да побараш ограничување на обработката или да приговориш.',
+                        'Да побараш пренос на податоците.',
+                        'Барањата ни ги праќаш на ****** Е-ПОШТА ****** и одговараме во рок од ****** РОК ******. Можеш да поднесеш и жалба до Агенцијата за заштита на личните податоци. ****** ПРОВЕРИ ТОЧНО ИМЕ И АДРЕСА НА АГЕНЦИЈАТА ******',
+                    ],
+                },
+                {
+                    h: '9. Безбедност',
+                    p: ['Лозинките се чуваат како хеш, линковите за потврда и нова лозинка важат кратко и можат да се користат еднаш, а во базата се чува само нивниот хеш. ****** ПОТВРДИ ДАЛИ САЈТОТ РАБОТИ САМО ПРЕКУ HTTPS, И ОПИШИ ГИ ОСТАНАТИТЕ МЕРКИ (РЕЗЕРВНИ КОПИИ, ПРИСТАП) ******'],
+                },
+                {
+                    h: '10. Деца',
+                    p: ['Сајтот не е наменет за лица помлади од 18 години и свесно не собираме нивни податоци. ' + TODO_LAWYER_MK],
+                },
+                {
+                    h: '11. Измени',
+                    p: ['Политиката може да се менува. Датумот на последната измена е на врвот.'],
+                },
+            ],
+        },
+    },
+    en: {
+        terms: {
+            title: 'Terms of Use',
+            updated: 'Last updated: ****** DATE ******',
+            sections: [
+                {
+                    h: '1. Who we are',
+                    p: [
+                        'Car Market (the "site") is a classifieds site for used cars in Macedonia. It is run by ****** NAME OF THE COMPANY OR PERSON RUNNING THE SITE ******, address ****** ADDRESS ******, company number ****** NUMBER ******.',
+                        'Contact: ****** CONTACT EMAIL ******.',
+                    ],
+                },
+                {
+                    h: '2. What the site is for',
+                    p: [
+                        'The site lets sellers list cars and buyers search for them. Car Market is only a classifieds site: it is not a party to any sale, does not inspect cars, and does not guarantee that listings, prices or ownership are correct.',
+                        'Buyer and seller agree the sale between themselves, at their own risk. We recommend inspecting the car and checking its papers before paying.',
+                    ],
+                },
+                {
+                    h: '3. Your account',
+                    items: [
+                        'You must be over 18 to open an account. ' + TODO_LAWYER_EN,
+                        'The details you sign up with must be correct. Your email is confirmed with a link that works for 2 hours; otherwise the account is deleted.',
+                        'Keep your password secret. You are responsible for everything done through your account.',
+                        'You can delete your account at any time in "Profile settings". That also deletes your seller profile and your listings.',
+                    ],
+                },
+                {
+                    h: '4. Listings',
+                    items: [
+                        'A listing must be true, for a car you really are selling or have the right to sell.',
+                        'Upload photos only if you have the right to use them. By publishing them you let us show them on the site.',
+                        'These are public: the seller name, type, city, phone (if you enter it), the pin on the map (if you set one) and the listings.',
+                        'We may remove any listing or profile that breaks these terms, without notice. ' + TODO_LAWYER_EN,
+                    ],
+                },
+                {
+                    h: '5. What is not allowed',
+                    items: [
+                        'False, misleading or repeated listings for the same car.',
+                        'Other people\'s photos or personal details without permission.',
+                        'Offensive, illegal or misleading content, and adverts that are not for cars.',
+                        'Collecting listings or data from the site automatically, or trying to disturb how it works.',
+                    ],
+                },
+                {
+                    h: '6. Reports and moderation',
+                    p: ['Any logged-in user can report a listing or a seller. Administrators review reports and may remove a listing or block an account. ****** DESCRIBE HOW TO APPEAL A BLOCK, IF THERE IS ONE ******'],
+                },
+                {
+                    h: '7. Liability',
+                    p: ['The site is offered "as it is". To the extent the law allows, we are not responsible for damage from listings, from deals between users, or from the site being unavailable. ' + TODO_LAWYER_EN],
+                },
+                {
+                    h: '8. Changes to these terms',
+                    p: ['These terms may change. The date of the last change is at the top. For a significant change we will tell you on the site or by email. ****** DECIDE EXACTLY HOW PEOPLE ARE TOLD ******'],
+                },
+                {
+                    h: '9. Applicable law and disputes',
+                    p: ['The law of ****** COUNTRY ****** (Macedonia) applies. Disputes go to ****** COMPETENT COURT ******. ' + TODO_LAWYER_EN],
+                },
+            ],
+        },
+        privacy: {
+            title: 'Privacy Policy',
+            updated: 'Last updated: ****** DATE ******',
+            sections: [
+                {
+                    h: '1. Who handles your data',
+                    p: ['The controller of your personal data is ****** NAME OF THE COMPANY OR PERSON ******, ****** ADDRESS ******. Contact for data questions: ****** EMAIL ******. ****** IS A DATA PROTECTION OFFICER REQUIRED? CHECK WITH A LAWYER ******'],
+                },
+                {
+                    h: '2. What data we collect',
+                    items: [
+                        'Account: username, email and password. The password is kept only as a hash, never readable.',
+                        'Seller profile (optional): name, seller type, phone, city and the pin on the map.',
+                        'Listings: details of the car, description and photos.',
+                        'Reports you make about listings or sellers.',
+                        'When you agreed: the date and version of the terms you accepted when signing up.',
+                        'Technical data: IP address and a log of requests to the server. ****** CONFIRM WHAT EXACTLY THE LOGS KEEP AND FOR HOW LONG ******',
+                    ],
+                },
+                {
+                    h: '3. Why we use it, and on what basis',
+                    items: [
+                        'So you can have an account and list cars (carrying out the agreement to use the site).',
+                        'To email you the confirmation and new-password links (carrying out the agreement).',
+                        'To protect against abuse and fraud, and for moderation (legitimate interest).',
+                        'To keep proof that you accepted the terms (legitimate interest).',
+                        '****** A LAWYER MUST CONFIRM THE LEGAL BASIS FOR EACH PURPOSE ******',
+                    ],
+                },
+                {
+                    h: '4. What is public',
+                    p: ['The seller name, type, city, phone, the pin on the map and the listings are seen by anyone who opens the page, without an account. Put the pin on your business premises, not on a home address. Your email and password are never public.'],
+                },
+                {
+                    h: '5. How long we keep it',
+                    items: [
+                        'An account whose email is not confirmed is deleted after 2 hours.',
+                        'Email links are deleted after 7 days.',
+                        'The account, seller profile and listings are deleted when you delete your account. ****** IS ANYTHING KEPT LONGER (BACKUPS, LEGAL DEADLINES)? HOW LONG? ******',
+                        '****** HOW LONG REPORTS AND LOGS ARE KEPT ******',
+                    ],
+                },
+                {
+                    h: '6. Who we share it with',
+                    items: [
+                        'Resend (sending email): gets your email address and the text of the message. ****** CHECK WHETHER IT OPERATES IN THE EU OR THE US AND WHETHER A PROCESSING AGREEMENT IS NEEDED ******',
+                        'OpenStreetMap (maps and place search): gets your IP address when a map loads or a place is searched. We send them nothing else about you.',
+                        '****** NAME OF THE HOSTING COMPANY WHERE THE SITE RUNS AND THE DATA IS KEPT ******',
+                        'Public authorities, where the law requires it.',
+                        'We do not sell your data and do not use it for advertising. ****** CONFIRM THIS IS TRUE ******',
+                    ],
+                },
+                {
+                    h: '7. Cookies and browser storage',
+                    p: ['The site uses no tracking cookies and no analytics. Your browser stores only the language and theme you chose and, while you are logged in, your login details until you log out or close the tab. ****** CONFIRM WHETHER A COOKIE BANNER IS NEEDED ******'],
+                },
+                {
+                    h: '8. Your rights',
+                    items: [
+                        'To ask to see your data and get a copy.',
+                        'To correct it (you can edit your profile and listings in Settings yourself).',
+                        'To delete it (you can delete your account in Settings yourself).',
+                        'To ask us to limit how we use it, or to object.',
+                        'To ask for your data to be moved.',
+                        'Send requests to ****** EMAIL ******; we answer within ****** DEADLINE ******. You can also complain to the Personal Data Protection Agency. ****** CHECK THE AGENCY\'S EXACT NAME AND ADDRESS ******',
+                    ],
+                },
+                {
+                    h: '9. Security',
+                    p: ['Passwords are kept as hashes; confirmation and new-password links work briefly and only once, and only their hash is stored. ****** CONFIRM THE SITE RUNS ONLY OVER HTTPS, AND DESCRIBE THE OTHER MEASURES (BACKUPS, ACCESS) ******'],
+                },
+                {
+                    h: '10. Children',
+                    p: ['The site is not meant for people under 18 and we do not knowingly collect their data. ' + TODO_LAWYER_EN],
+                },
+                {
+                    h: '11. Changes',
+                    p: ['This policy may change. The date of the last change is at the top.'],
+                },
+            ],
+        },
+    },
+};

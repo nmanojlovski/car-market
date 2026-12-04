@@ -80,6 +80,7 @@ export default function TopBar() {
                 {session ? (
                     <>
                         <NavLink to="/cars">{t('nav.browse')}</NavLink>
+                        <NavLink to="/favorites">{t('nav.favorites')}</NavLink>
                         <NavLink to="/my-cars">{t('nav.myCars')}</NavLink>
                         <NavLink to="/settings">{t('nav.settings')}</NavLink>
                         {/* With reports waiting, the link opens them and shows how many there are */}

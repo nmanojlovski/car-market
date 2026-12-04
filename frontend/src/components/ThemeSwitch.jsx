@@ -5,12 +5,12 @@ import {useLanguage} from '../i18n/LanguageContext.jsx';
 const THEME_KEY = 'car-market-theme';
 const THEME_COLORS = {dark: '#08080a', light: '#ffffff'};
 
-// Dark (black, orange and red) unless light (white and orange) was chosen before
+// Light (white and orange) unless dark (black, orange and red) was chosen before
 function savedTheme() {
     try {
-        return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+        return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
     } catch {
-        return 'dark';
+        return 'light';
     }
 }
 

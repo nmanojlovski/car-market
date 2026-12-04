@@ -166,6 +166,12 @@ public class CarServiceImpl implements CarService {
         }
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<CarResponse> toResponses(List<Car> cars) {
+        return mapToCarResponses(cars);
+    }
+
     private CarResponse mapToCarResponse(Car car) {
         return mapToCarResponses(List.of(car)).getFirst();
     }

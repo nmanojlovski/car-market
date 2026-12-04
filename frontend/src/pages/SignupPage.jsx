@@ -17,12 +17,12 @@ export default function SignupPage() {
     const navigate = useNavigate();
     useTitle('title.signup');
 
-    async function handleSignup({username, email, password, repeat}) {
+    async function handleSignup({username, email, password, repeat, terms}) {
         const problem = passwordProblem(password, repeat);
         if (problem) {
             throw new Error(t(problem));
         }
-        const account = await request('POST', '/api/accounts', {username, email, password}, null);
+        const account = await request('POST', '/api/accounts', {username, email, password, termsAccepted: terms === 'on'}, null);
         await login(username, password);
         // The bar above every page keeps reminding them until the email is confirmed
         toast(t('signup.checkEmail', {email: account.email}));
@@ -40,6 +40,17 @@ export default function SignupPage() {
                     <input name="email" type="email" required maxLength={254} autoComplete="email"/>
                 </Field>
                 <NewPasswordFields label={t('login.password')} repeatLabel={t('password.again')}/>
+                {/* Not a <Field>, which is one big label: the links inside must be clickable */}
+                <div className="terms-check full">
+                    <input id="terms" name="terms" type="checkbox" required/>
+                    <label htmlFor="terms">
+                        {t('signup.acceptPrefix')}
+                        <Link to="/terms" target="_blank">{t('legal.terms')}</Link>
+                        {t('signup.acceptAnd')}
+                        <Link to="/privacy" target="_blank">{t('legal.privacy')}</Link>
+                        <span className="required-mark" aria-hidden="true">*</span>
+                    </label>
+                </div>
                 <div className="form-actions">
                     <SubmitButton>{t('signup.submit')}</SubmitButton>
                     <span className="muted">{t('signup.haveAccount')}<Link to="/login">{t('signup.loginLink')}</Link></span>

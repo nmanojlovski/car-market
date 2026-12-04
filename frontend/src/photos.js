@@ -9,6 +9,12 @@ export function photoUrl(photoId) {
     return `/api/photos/${photoId}`;
 }
 
+// The small version (at most 640 pixels, about 30-60 KB) for car lists and strips of little pictures. The
+// server answers with the photo itself when it is small already.
+export function thumbUrl(photoId) {
+    return `/api/photos/${photoId}/thumbnail`;
+}
+
 // A company logo is drawn at most 400 pixels on its longest side, which is still sharp at the 76 pixels the
 // seller's page shows it at. It is saved as WebP, which keeps see-through backgrounds see-through; a browser
 // that can't write WebP gives a PNG instead. An SVG logo is drawn at the full 400 pixels.

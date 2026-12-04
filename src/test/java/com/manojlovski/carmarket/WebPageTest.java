@@ -122,13 +122,13 @@ class WebPageTest extends IntegrationTest {
     @Test
     void otherPagesAndUnknownAddresses() {
         String home = html("/", null).getBody();
-        assertThat(home).contains("<title>Car Market · Used cars for sale in North Macedonia</title>")
+        assertThat(home).contains("<title>Car Market · Used cars for sale in Macedonia</title>")
                 .contains("<link rel=\"canonical\" href=\"http://localhost:");
         assertThat(html("/cars?brand=Audi&page=2", null).getBody()).contains("<title>Cars for sale · Car Market</title>");
 
         // Pages behind a login are still the app (it sends visitors to log in), but not for search engines
-        for (String path : List.of("/login", "/signup", "/verify-email", "/forgot-password", "/reset-password",
-                "/my-cars", "/settings", "/settings/login", "/admin", "/admin/reports")) {
+        for (String path : List.of("/login", "/signup", "/terms", "/privacy", "/verify-email", "/forgot-password", "/reset-password",
+                "/my-cars", "/favorites", "/settings", "/settings/login", "/admin", "/admin/reports")) {
             ResponseEntity<String> page = html(path, null);
             assertThat(page.getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
             assertThat(page.getBody()).as(path).contains("<meta name=\"robots\" content=\"noindex\">");
@@ -173,14 +173,12 @@ class WebPageTest extends IntegrationTest {
                 .containsPattern("Sitemap: http://localhost:\\d+/sitemap.xml");
     }
 
-    // The page as a browser asks for it: HTML first, in the given language. Redirects come back as they are,
-    // to check where they point.
+    // The page as a browser asks for it: HTML first, in the given language (English when none is given, since
+    // Macedonian is what a request with no language gets). Redirects come back as they are, to check where they point.
     private ResponseEntity<String> html(String path, String acceptLanguage) {
         HttpHeaders headers = new HttpHeaders();
         headers.setAccept(List.of(MediaType.TEXT_HTML, MediaType.ALL));
-        if (acceptLanguage != null) {
-            headers.set(HttpHeaders.ACCEPT_LANGUAGE, acceptLanguage);
-        }
+        headers.set(HttpHeaders.ACCEPT_LANGUAGE, acceptLanguage != null ? acceptLanguage : "en");
         return rest.withRequestFactorySettings(settings -> settings.withRedirects(Redirects.DONT_FOLLOW))
                 .exchange(path, HttpMethod.GET, new HttpEntity<>(headers), String.class);
     }
