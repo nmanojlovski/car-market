@@ -24,6 +24,11 @@ public class CustomerResponse {
 
     private SellerType sellerType;
 
+    // The seller's spot on the map; both null when they haven't set one
+    private Double latitude;
+
+    private Double longitude;
+
     private List<String> carIds;
 
     private Instant createdAt;

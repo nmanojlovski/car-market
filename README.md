@@ -44,9 +44,9 @@ the home page, the same one visitors see), browse all cars with their sellers, o
 (by clicking their name) with their public details and every car they sell, list, edit
 and delete your cars, and, on one "Profile settings" page, edit the seller details buyers see, change your
 username and password, or delete your seller profile or account. New accounts confirm their email first, and a
-forgotten password can be replaced by email (see [Email](#email)). A flag switch in the top bar changes the
-language between English and Macedonian, and a moon/sun switch next to it changes between the dark theme
-(black, orange and red) and a light one (white and orange); both choices are remembered by the browser. It talks to the API below, logging in
+forgotten password can be replaced by email (see [Email](#email)). The page starts in Macedonian with the light theme (white and orange). A flag switch in the top bar changes the
+language to English, and a moon/sun switch next to it changes to the dark theme (black, orange and red); both
+choices are remembered by the browser. It talks to the API below, logging in
 with HTTP Basic auth; your username and password are kept for the browser tab until you log out or close it.
 
 The source is in `frontend/`:
@@ -97,7 +97,7 @@ Spring Boot answers each of these addresses with the web page (`WebPageControlle
 that page: its title and description, the canonical address, and link preview tags (Open Graph) with the
 car's first photo for Facebook, Viber and the like. A car's page also describes the car in
 [schema.org](https://schema.org/Car) terms, so search engines can show its price and details in their results.
-The texts are in Macedonian when the browser asks for Macedonian first, and in English otherwise, like the page.
+The texts are in Macedonian, the main language, unless the browser asks for English first. The page itself is in Macedonian until someone picks English with the flag switch (the choice is remembered).
 
 - Pages for your own account are marked `noindex`, so search engines leave them out.
 - A car or seller that doesn't exist, or whose seller is blocked, answers 404 with `noindex`, so search
@@ -116,6 +116,96 @@ That needs proving you own the domain, so it is a step for the site's owner.
 
 While working on the page with `npm run dev`, the addresses work the same, but the head is the plain one from
 `frontend/index.html`: the server writes the page's own head only when it serves the page itself.
+
+## Photo sizes
+
+Photos are made smaller twice, so the market loads fast:
+
+- **When uploading on the web page,** the browser redraws each photo at most 1600 pixels on its longest side and
+  saves it as a JPEG (`frontend/src/photos.js`), usually 150-400 KB.
+- **For the lists,** the server keeps a second, small JPEG of each photo (at most 640 pixels on the longest side,
+  usually 30-60 KB), served at `GET /api/photos/{id}/thumbnail`. The car cards, the little pictures under a car's
+  big photo, the photo tiles in the listing form and the admin lists use it; the big photo on a car's page, and
+  the preview that Viber and Facebook show, use the full one. The thumbnail is made when a photo is uploaded, and
+  for photos from before this existed, the first time someone asks for it. Migration `V14__add_photo_thumbnails.sql`.
+- A photo that is small already (or one Java can't read, such as WebP) is served as it is instead: the thumbnail
+  address always works. A picture with more than 40 million pixels is not opened at all, since a small file can
+  hold a huge picture and opening it could use all the server's memory.
+
+Photos sent straight to the API (not through the web page) are not shrunk, only limited to 5 MB each; their
+thumbnails are made as above. A photo whose orientation is only in its EXIF tag, not in its pixels, may have a
+thumbnail that is turned differently from the photo.
+
+## Sharing
+
+A car's page and a seller's page have a **Copy link** button, to paste into Viber, Facebook, a message or anywhere
+else. It uses no Facebook or Viber script, so nothing is sent to anyone and the privacy texts need no change.
+
+The preview that chat apps and Facebook show for the pasted link (title, description, photo) is read by them from
+the page's own tags (see "Addresses and search engines"). That only works on a real, public address: not on
+`localhost`, and with `PUBLIC_URL` set so the photo's address is complete. After changing a car's photo or price,
+Facebook keeps showing the old preview until it is refreshed in its Sharing Debugger.
+
+## Favorites
+
+A logged-in user can save cars to look at later: the heart on a car card, or "Save" on the car's own page. The
+saved cars are on the **Favorites** page (`/favorites`, in the top bar and the footer), newest saved first, 20 a
+page. A visitor who isn't logged in who clicks a heart is asked to log in. Your own cars have no heart. A saved
+car doesn't need a confirmed email.
+
+- API, all of it needing a login (nobody can see anyone else's list): `GET /api/favorites?page=0` (the cars, like
+  the car list), `GET /api/favorites/ids` (just the ids, for the hearts), `PUT /api/favorites/{carId}` (save;
+  saving a saved car again is fine, and 404 for a car that doesn't exist or whose seller is blocked) and
+  `DELETE /api/favorites/{carId}` (remove; also fine if it wasn't saved). Migration `V13__add_favorites.sql`.
+- A saved car goes away with the car, and all saved cars with the account. The cars of a blocked seller are left
+  out of the list (they come back if the seller is unblocked).
+- The page `/favorites` is `noindex` and in `robots.txt`'s `Disallow` list, like the other pages for your own account.
+
+## Seller location
+
+A seller can optionally put a pin on a map ("Location on the map" in the profile settings). Search for a street,
+place or business by name, or click the map, and drag the marker to adjust it; "Remove location" takes it off. With no pin, the seller's public page shows no map. With
+one, it shows a small read-only map with a marker in the seller's contact box that visitors can zoom and drag
+(no street view or routes). A button on the map enlarges it over the page, and closes it again (button or Escape).
+
+- The location is two optional numbers on the seller profile, `latitude` (-90 to 90) and `longitude` (-180 to 180),
+  in `POST /api/customers`, `PUT /api/customers/{id}` and every seller response. Both or neither: one without the
+  other is a 400. Sending `null`s (or leaving them out) removes the pin. They are rounded to 5 decimals (about a
+  metre). Migration `V11__add_customer_location.sql`.
+- The pin is **public**, like the rest of the seller page, so the form asks sellers to mark their business
+  premises rather than a home address. The profile otherwise only ever holds a city.
+- The map is [Leaflet](https://leafletjs.com) with [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles.
+  Both are free, and the "© OpenStreetMap contributors" credit on the map must stay. OpenStreetMap's own tile
+  server is for light use (see its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/));
+  once the site has real traffic, change the tile address in `frontend/src/components/LocationMap.jsx` to a tile
+  provider you have an account with.
+- The search box uses OpenStreetMap's free [Nominatim](https://nominatim.org/release-docs/latest/api/Search/)
+  search, called from the browser and limited to Macedonia. Its
+  [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows about one request a second and
+  no search-as-you-type, so a search runs only when "Search" or Enter is pressed, one at a time. A busy site should
+  use its own geocoder or a paid one instead.
+- Leaflet is only downloaded by pages that show a map (it is a separate file in the build). The mouse wheel zooms
+  the map only after it has been clicked, so scrolling the page never gets stuck on it.
+
+## Terms of Use and Privacy Policy
+
+**************************************************************************************************
+****** THE TEXTS ARE DRAFTS. NO LAWYER HAS CHECKED THEM. DON'T GO LIVE BEFORE THEY ARE FINAL. ******
+**************************************************************************************************
+
+The pages `/terms` and `/privacy` (in Macedonian and English), linked from the footer and from the sign-up form,
+are written in `frontend/src/legalTexts.js`. Everything between six asterisks (`******`) in that file is missing or
+must be checked: the owner's real name, address and email, the legal basis for each use of data, how long data and
+logs are kept, the hosting company, the court, whether a cookie banner or a data protection officer is needed. The
+pages show those parts in yellow, under a warning banner. To find them all: `grep -rn '\*\*\*\*\*\*' frontend/src`.
+
+- Signing up needs the "I agree" box (`termsAccepted: true` in `POST /api/accounts`, otherwise 400). The account
+  keeps when that happened and which version (`account.terms_accepted_at`, `account.terms_version`, migration
+  `V12__add_terms_acceptance.sql`). Accounts made before this have neither.
+- While the texts are drafts the two pages are `noindex` and in `robots.txt`'s `Disallow` list.
+- When the final texts are approved: put them in `legalTexts.js`, remove the warning banner in
+  `pages/LegalPage.jsx`, change `AccountServiceImpl.TERMS_VERSION`, and take `/terms` and `/privacy` out of the
+  `noindex` list (`WebPageController`) and out of `robots.txt` (`SitemapController`).
 
 ## Admin
 
@@ -293,7 +383,7 @@ with your username or email, and your password.
 
 **Car fields:** `brand`, `model`, `color`, `year`, `price`, `currency` (`EUR` or `MKD`), `mileage` (km),
 `fuelType` (`PETROL`, `DIESEL`, `HYBRID`, `ELECTRIC` or `LPG`), `transmission` (`MANUAL` or `AUTOMATIC`) and
-`municipality` (where the car is sold: one of the 80 municipalities of North Macedonia, such as `CENTAR`,
+`municipality` (where the car is sold: one of the 80 municipalities of Macedonia, such as `CENTAR`,
 `BITOLA` or `OHRID`; the full list is in `Municipality.java`) are required; `engineSize` (cm³), `power` (hp)
 and `description` are optional. Responses also include
 `photoIds`, in display order (the first is the cover photo), the seller's `customerId`, `sellerName`,

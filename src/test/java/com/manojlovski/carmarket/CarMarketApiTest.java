@@ -10,6 +10,7 @@ import com.manojlovski.carmarket.model.enums.FuelType;
 import com.manojlovski.carmarket.model.enums.Municipality;
 import com.manojlovski.carmarket.model.enums.SellerType;
 import com.manojlovski.carmarket.model.enums.Transmission;
+import com.manojlovski.carmarket.service.impl.AccountServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpEntity;
@@ -72,7 +73,7 @@ class CarMarketApiTest extends IntegrationTest {
         ResponseEntity<String> page = rest.getForEntity("/", String.class);
 
         assertThat(page.getStatusCode()).isEqualTo(OK);
-        assertThat(page.getBody()).contains("<title>Car Market · Used cars for sale in North Macedonia</title>",
+        assertThat(page.getBody()).contains("<title>Car Market · Половни автомобили за продажба во Македонија</title>",
                 "<div id=\"root\">");
 
         // The React build gives its script and stylesheet hashed names, so read them from the page
@@ -114,6 +115,28 @@ class CarMarketApiTest extends IntegrationTest {
                 .getStatusCode()).isEqualTo(UNAUTHORIZED);
         assertThat(rest.postForEntity("/api/accounts", accountBody("someone@example.com", "someone@example.com"),
                 String.class).getStatusCode()).as("a username that looks like an email").isEqualTo(BAD_REQUEST);
+    }
+
+    @Test
+    void signingUpNeedsAgreeingToTheTermsAndRemembersWhen() {
+        String username = "terms-" + UUID.randomUUID().toString().substring(0, 8);
+        Map<String, Object> body = new HashMap<>(accountBody(username, username + "@example.com"));
+
+        for (Object notAccepted : new Object[]{false, null}) {
+            body.put("termsAccepted", notAccepted);
+            assertThat(rest.postForEntity("/api/accounts", body, String.class).getStatusCode())
+                    .as("termsAccepted " + notAccepted).isEqualTo(BAD_REQUEST);
+        }
+        body.remove("termsAccepted");
+        assertThat(rest.postForEntity("/api/accounts", body, String.class).getStatusCode()).isEqualTo(BAD_REQUEST);
+        assertThat(accountRepository.findByUsername(username)).isEmpty();
+
+        body.put("termsAccepted", true);
+        ResponseEntity<AccountResponse> created = rest.postForEntity("/api/accounts", body, AccountResponse.class);
+        assertThat(created.getStatusCode()).isEqualTo(CREATED);
+        Account account = accountRepository.findById(created.getBody().getId()).orElseThrow();
+        assertThat(account.getTermsAcceptedAt()).isNotNull();
+        assertThat(account.getTermsVersion()).isEqualTo(AccountServiceImpl.TERMS_VERSION);
     }
 
     @Test
@@ -217,6 +240,59 @@ class CarMarketApiTest extends IntegrationTest {
             assertThat(send(alice, PUT, customerUrl, Map.of("name", "Alice", "sellerType", "INDIVIDUAL", "city", notACity)))
                     .as(notACity).isEqualTo(BAD_REQUEST);
         }
+    }
+
+    @Test
+    void sellerLocationIsOptionalPublicAndCanBeRemoved() {
+        User alice = signUp();
+        String customerUrl = "/api/customers/" + createCustomer(alice);
+
+        // No location to begin with
+        CustomerResponse none = rest.getForObject(customerUrl, CustomerResponse.class);
+        assertThat(none.getLatitude()).isNull();
+        assertThat(none.getLongitude()).isNull();
+
+        // Set, rounded to 5 decimals, and visible to visitors who aren't logged in
+        Map<String, Object> withPin = new HashMap<>(customerBody("Alice"));
+        withPin.put("latitude", 41.9981234567);
+        withPin.put("longitude", 21.4254);
+        assertThat(send(alice, PUT, customerUrl, withPin)).isEqualTo(OK);
+        CustomerResponse pinned = rest.getForObject(customerUrl, CustomerResponse.class);
+        assertThat(pinned.getLatitude()).isEqualTo(41.99812);
+        assertThat(pinned.getLongitude()).isEqualTo(21.4254);
+
+        // Sending no location clears it
+        assertThat(send(alice, PUT, customerUrl, customerBody("Alice"))).isEqualTo(OK);
+        CustomerResponse cleared = rest.getForObject(customerUrl, CustomerResponse.class);
+        assertThat(cleared.getLatitude()).isNull();
+        assertThat(cleared.getLongitude()).isNull();
+    }
+
+    @Test
+    void sellerLocationNeedsBothCoordinatesInRange() {
+        User alice = signUp();
+        String customerUrl = "/api/customers/" + createCustomer(alice);
+
+        List<Map<String, Object>> refused = List.of(
+                Map.of("latitude", 41.99),
+                Map.of("longitude", 21.42),
+                Map.of("latitude", 91, "longitude", 21.42),
+                Map.of("latitude", -90.5, "longitude", 21.42),
+                Map.of("latitude", 41.99, "longitude", 180.5),
+                Map.of("latitude", 41.99, "longitude", -181));
+        for (Map<String, Object> location : refused) {
+            Map<String, Object> body = new HashMap<>(customerBody("Alice"));
+            body.putAll(location);
+            assertThat(send(alice, PUT, customerUrl, body)).as(location.toString()).isEqualTo(BAD_REQUEST);
+        }
+        assertThat(rest.getForObject(customerUrl, CustomerResponse.class).getLatitude()).isNull();
+
+        // A new profile can be created with a location straight away
+        User bob = signUp();
+        Map<String, Object> created = new HashMap<>(customerBody("Bob"));
+        created.put("latitude", 41.6086);
+        created.put("longitude", 21.7453);
+        assertThat(send(bob, POST, "/api/customers", created)).isEqualTo(CREATED);
     }
 
     @Test

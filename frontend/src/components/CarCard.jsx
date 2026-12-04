@@ -2,8 +2,10 @@ import {Link} from 'react-router-dom';
 import {paintFor} from '../constants.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
 import {carPath, sellerPath} from '../paths.js';
-import {photoUrl} from '../photos.js';
+import {useSession} from '../session/SessionContext.jsx';
+import {thumbUrl} from '../photos.js';
 import CarArt from './CarArt.jsx';
+import HeartButton from './HeartButton.jsx';
 
 export function PinIcon() {
     return (
@@ -27,7 +29,8 @@ function CameraIcon() {
 
 // One car in a list: its cover photo (or a drawing in its color), price and main details.
 // The photo and the name link to the car's own page, the seller's name to the seller's page.
-export default function CarCard({car, seller, actions}) {
+export default function CarCard({car, seller, actions, onFavoriteChange}) {
+    const {session} = useSession();
     const {t, colorName, formatPrice, formatNumber, municipalityName, cityName} = useLanguage();
     const paint = paintFor(car.color);
     const photos = car.photoIds ?? [];
@@ -38,7 +41,7 @@ export default function CarCard({car, seller, actions}) {
             <Link to={link} className="car-media" aria-label={`${car.brand} ${car.model}`}>
                 <span className="year-tag">{car.year}</span>
                 {photos.length
-                    ? <img className="car-photo" src={photoUrl(photos[0])} alt="" loading="lazy"/>
+                    ? <img className="car-photo" src={thumbUrl(photos[0])} alt="" loading="lazy"/>
                     : <CarArt color={car.color}/>}
                 {photos.length > 1 && (
                     <span className="photo-count" title={t('card.photos', {count: photos.length})}>
@@ -46,6 +49,10 @@ export default function CarCard({car, seller, actions}) {
                     </span>
                 )}
             </Link>
+            {/* Your own cars have no heart: there is no point saving what you sell */}
+            {session?.account?.customerId !== car.customerId && (
+                <HeartButton carId={car.id} onChange={onFavoriteChange}/>
+            )}
             <div className="car-body-text">
                 <div className="car-title">
                     <h3><Link to={link}><small>{car.brand}</small>{car.model}</Link></h3>

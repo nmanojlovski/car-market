@@ -35,4 +35,7 @@ public interface CarService {
     // Shared by the seller's own delete and the admin's, so both remove exactly the same things.
     void delete(Car car);
 
+    // The cars as the API shows them (with their photos), for lists made elsewhere, such as saved cars
+    List<CarResponse> toResponses(List<Car> cars);
+
 }

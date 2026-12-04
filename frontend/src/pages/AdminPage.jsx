@@ -8,7 +8,7 @@ import {ADMIN_CHANGED} from '../constants.js';
 import {useDebouncedParam, useLoad, useTitle, withParam} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
 import {carPath, sellerPath} from '../paths.js';
-import {photoUrl} from '../photos.js';
+import {photoUrl, thumbUrl} from '../photos.js';
 import {useSession} from '../session/SessionContext.jsx';
 
 // The three lists, each at its own address so it can be linked to
@@ -136,7 +136,7 @@ function AdminPhotos({carId, carName, photoIds, onDeleted}) {
             {photoIds.map((photoId, index) => (
                 <li key={photoId} className={deletingId === photoId ? 'deleting' : ''}>
                     <a href={photoUrl(photoId)} target="_blank" rel="noreferrer" title={t('admin.photoOpen')}>
-                        <img src={photoUrl(photoId)} alt={t('admin.photoNumber', {number: index + 1})} loading="lazy"/>
+                        <img src={thumbUrl(photoId)} alt={t('admin.photoNumber', {number: index + 1})} loading="lazy"/>
                     </a>
                     <button type="button" className="admin-photo-delete" disabled={deletingId !== null}
                             aria-label={t('admin.photoDelete', {number: index + 1})} title={t('admin.photoDelete', {number: index + 1})}
@@ -205,7 +205,7 @@ function ListingsTab({onChange}) {
                             <li key={car.id} className={`admin-row ${car.sellerBlocked ? 'blocked' : ''}`}>
                                 <Link className="admin-thumb" to={carPath(car)} aria-label={`${car.brand} ${car.model}`}>
                                     {photoIds.length
-                                        ? <img src={photoUrl(photoIds[0])} alt="" loading="lazy"/>
+                                        ? <img src={thumbUrl(photoIds[0])} alt="" loading="lazy"/>
                                         : <CarArt color={car.color}/>}
                                 </Link>
                                 <div className="admin-row-main">

@@ -1,11 +1,14 @@
 import {Navigate, Route, Routes} from 'react-router-dom';
+import Footer from './components/Footer.jsx';
 import TopBar from './components/TopBar.jsx';
 import VerifyBanner from './components/VerifyBanner.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import CarDetailsPage from './pages/CarDetailsPage.jsx';
 import CarsPage from './pages/CarsPage.jsx';
+import FavoritesPage from './pages/FavoritesPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import HomePage from './pages/HomePage.jsx';
+import LegalPage from './pages/LegalPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MyCarsPage from './pages/MyCarsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
@@ -49,9 +52,12 @@ export default function App() {
                     <Route path="/verify-email" element={<VerifyEmailPage/>}/>
                     <Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
                     <Route path="/reset-password" element={<ResetPasswordPage/>}/>
+                    <Route path="/terms" element={<LegalPage kind="terms"/>}/>
+                    <Route path="/privacy" element={<LegalPage kind="privacy"/>}/>
                     <Route path="/cars" element={<CarsPage/>}/>
                     <Route path="/cars/:key" element={<CarDetailsPage/>}/>
                     <Route path="/sellers/:key" element={<SellerPage/>}/>
+                    <Route path="/favorites" element={<RequireLogin><FavoritesPage/></RequireLogin>}/>
                     <Route path="/my-cars" element={<RequireLogin><MyCarsPage/></RequireLogin>}/>
                     <Route path="/settings/:section?" element={<RequireLogin><SettingsPage/></RequireLogin>}/>
                     <Route path="/admin/:tab?" element={<RequireAdmin><AdminPage/></RequireAdmin>}/>
@@ -61,6 +67,7 @@ export default function App() {
                     <Route path="*" element={<NotFoundPage/>}/>
                 </Routes>
             </main>
+            <Footer/>
         </>
     );
 }

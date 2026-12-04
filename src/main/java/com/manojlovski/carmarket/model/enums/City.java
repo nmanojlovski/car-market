@@ -1,7 +1,7 @@
 package com.manojlovski.carmarket.model.enums;
 
 // Roughly where a seller is, shown on their public page instead of an exact address: SKOPJE for the whole
-// City of Skopje, or one of the other 70 municipalities of North Macedonia (named after their main town or
+// City of Skopje, or one of the other 70 municipalities of Macedonia (named after their main town or
 // village, as in Municipality). The web page shows the names in Macedonian and English (frontend/src/municipalities.js).
 public enum City {
     ARACINOVO,

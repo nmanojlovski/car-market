@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {BRANDS, COLORS, CURRENCIES, FUEL_TYPES, TRANSMISSIONS, YEARS} from '../constants.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
-import {MAX_PHOTOS, photoUrl, shrinkPhoto} from '../photos.js';
+import {MAX_PHOTOS, photoUrl, shrinkPhoto, thumbUrl} from '../photos.js';
 import CarArt from './CarArt.jsx';
 import Dropdown from './Dropdown.jsx';
 import Field, {RequiredLegend} from './Field.jsx';
@@ -183,7 +183,7 @@ export default function CarForm({car, onSubmit, onCancel}) {
                 </span>
                 <div className="photo-manager">
                     {keptPhotoIds.map((photoId, index) => (
-                        <PhotoTile key={photoId} src={photoUrl(photoId)} cover={index === 0}
+                        <PhotoTile key={photoId} src={thumbUrl(photoId)} cover={index === 0}
                                    coverLabel={t('carForm.cover')} removeLabel={t('carForm.removePhoto')}
                                    onRemove={() => setKeptPhotoIds(ids => ids.filter(id => id !== photoId))}/>
                     ))}

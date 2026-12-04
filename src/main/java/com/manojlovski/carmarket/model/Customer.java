@@ -26,6 +26,11 @@ public class Customer extends BaseModel {
 
     private String phone;
 
+    // Optional spot on the map, public on the seller's page. Both set or both null (see CustomerRequest).
+    private Double latitude;
+
+    private Double longitude;
+
     @Column(name = "seller_type", nullable = false)
     @Enumerated(value = EnumType.STRING)
     private SellerType sellerType;

@@ -97,6 +97,7 @@ public class CarPhotoServiceImpl implements CarPhotoService {
             photo.setCar(car);
             photo.setContentType(contentType);
             photo.setData(data);
+            photo.setThumbnail(PhotoThumbnails.create(data));
             photo.setSortOrder(++sortOrder);
             carPhotoRepository.save(photo);
         }
@@ -117,6 +118,21 @@ public class CarPhotoServiceImpl implements CarPhotoService {
     public CarPhoto getPhoto(String photoId) {
         return carPhotoRepository.findById(photoId)
                 .orElseThrow(() -> new NotFoundException("Photo with the id: " + photoId + " not found"));
+    }
+
+    @Override
+    @Transactional
+    public PhotoFile getThumbnail(String photoId) {
+        CarPhoto photo = carPhotoRepository.findById(photoId)
+                .orElseThrow(() -> new NotFoundException("Photo with the id: " + photoId + " not found"));
+        if (photo.getThumbnail() == null) {
+            // Two visitors asking at once both make it and save the same thing, which does no harm
+            photo.setThumbnail(PhotoThumbnails.create(photo.getData()));
+        }
+        byte[] thumbnail = photo.getThumbnail();
+        return thumbnail.length == 0
+                ? new PhotoFile(photo.getData(), photo.getContentType())
+                : new PhotoFile(thumbnail, "image/jpeg");
     }
 
     private Car findOwnCar(String carId) {

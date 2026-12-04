@@ -161,7 +161,7 @@ public abstract class IntegrationTest {
     }
 
     protected static Map<String, Object> accountBody(String username, String email) {
-        return Map.of("username", username, "email", email, "password", PASSWORD);
+        return Map.of("username", username, "email", email, "password", PASSWORD, "termsAccepted", true);
     }
 
     protected static Map<String, Object> customerBody(String name) {

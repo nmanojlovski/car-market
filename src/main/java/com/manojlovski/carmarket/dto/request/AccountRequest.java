@@ -28,4 +28,8 @@ public class AccountRequest {
     @MaxBytes(value = 72, message = "is too long: at most 72 Latin or 36 Cyrillic letters")
     private String password;
 
+    // Only needed when signing up (checked in AccountServiceImpl): agreement to the Terms of Use and the Privacy
+    // Policy. Ignored when updating an account.
+    private Boolean termsAccepted;
+
 }

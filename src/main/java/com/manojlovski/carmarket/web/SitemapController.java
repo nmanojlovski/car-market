@@ -40,9 +40,12 @@ public class SitemapController {
                 User-agent: *
                 Disallow: /admin
                 Disallow: /my-cars
+                Disallow: /favorites
                 Disallow: /settings
                 Disallow: /login
                 Disallow: /signup
+                Disallow: /terms
+                Disallow: /privacy
                 Disallow: /verify-email
                 Disallow: /forgot-password
                 Disallow: /reset-password

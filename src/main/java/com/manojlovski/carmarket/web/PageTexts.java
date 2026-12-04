@@ -22,23 +22,25 @@ public record PageTexts(String language) {
     private static final String SITE = "Car Market";
 
     public static PageTexts of(HttpServletRequest request) {
-        return new PageTexts(prefersMacedonian(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)) ? "mk" : "en");
+        return new PageTexts(prefersEnglish(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)) ? "en" : "mk");
     }
 
     // The language of the request being handled, for the emails it causes. The web page sends its own language
-    // choice with every API request. "en" outside a request.
+    // choice with every API request. Macedonian outside a request.
     public static String currentLanguage() {
         return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
-                ? of(attributes.getRequest()).language() : "en";
+                ? of(attributes.getRequest()).language() : "mk";
     }
 
-    private static boolean prefersMacedonian(String acceptLanguage) {
+    // Macedonian is the main language: English only when the request asks for English first. The web page sends
+    // its own language choice with every API request, and a browser's page request has only the browser's.
+    private static boolean prefersEnglish(String acceptLanguage) {
         if (acceptLanguage == null || acceptLanguage.isBlank()) {
             return false;
         }
         try {
             List<Locale.LanguageRange> ranges = Locale.LanguageRange.parse(acceptLanguage);
-            return !ranges.isEmpty() && ranges.getFirst().getRange().startsWith("mk");
+            return !ranges.isEmpty() && ranges.getFirst().getRange().startsWith("en");
         } catch (IllegalArgumentException e) {
             return false;
         }
@@ -53,13 +55,13 @@ public record PageTexts(String language) {
     }
 
     public String homeTitle() {
-        return SITE + " · " + (mk() ? "Половни автомобили за продажба во Македонија" : "Used cars for sale in North Macedonia");
+        return SITE + " · " + (mk() ? "Половни автомобили за продажба во Македонија" : "Used cars for sale in Macedonia");
     }
 
     public String siteDescription() {
         return mk()
                 ? "Купи или продај половен автомобил од приватни продавачи и автосалони низ Македонија: пребарувај по марка, цена, година, километража и општина."
-                : "Buy and sell used cars from private sellers and dealers across North Macedonia: search by brand, price, year, mileage and municipality.";
+                : "Buy and sell used cars from private sellers and dealers across Macedonia: search by brand, price, year, mileage and municipality.";
     }
 
     public String carsTitle() {

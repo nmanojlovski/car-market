@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.Locale;
 
 @Service
@@ -26,6 +27,10 @@ import java.util.Locale;
 public class AccountServiceImpl implements AccountService {
 
     // The web page looks for these
+    // The version of the Terms of Use and the Privacy Policy people agree to when signing up. Change it (to the
+    // date of the change) whenever the texts in frontend/src/legalTexts.js change in a way that matters.
+    public static final String TERMS_VERSION = "2026-12-04-draft";
+    public static final String TERMS_NOT_ACCEPTED = "Accept the Terms of Use and the Privacy Policy to sign up";
     public static final String EMAIL_CANNOT_CHANGE = "Your email can't be changed";
     public static final String EMAIL_AWAITS_CONFIRMATION = "This email is waiting to be confirmed. If it's yours, check "
             + "your inbox or use forgot password.";
@@ -50,6 +55,9 @@ public class AccountServiceImpl implements AccountService {
     @Override
     @Transactional
     public AccountResponse createAccount(AccountRequest accountRequest) {
+        if (!Boolean.TRUE.equals(accountRequest.getTermsAccepted())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, TERMS_NOT_ACCEPTED);
+        }
         requireNoAtSign(accountRequest.getUsername());
         requireUniqueUsername(accountRequest.getUsername(), null);
         String email = normalizeEmail(accountRequest.getEmail());
@@ -59,6 +67,8 @@ public class AccountServiceImpl implements AccountService {
         account.setUsername(accountRequest.getUsername());
         account.setPassword(passwordEncoder.encode(accountRequest.getPassword()));
         account.setEmail(email);
+        account.setTermsAcceptedAt(Instant.now());
+        account.setTermsVersion(TERMS_VERSION);
         accountRepository.save(account);
         // Logged in straight away, but unconfirmed until the link in this email is opened
         accountEmailService.sendVerification(account);

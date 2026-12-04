@@ -1,19 +1,25 @@
 <!doctype html>
-<html lang="en">
+<html lang="mk">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#08080a">
+    <meta name="theme-color" content="#ffffff">
     <title>Car Market</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <script>
-        // Apply a saved light theme before anything is drawn, so the page doesn't flash dark first
+        // Light is the main theme: apply it before anything is drawn, unless dark was chosen before, so the
+        // page doesn't flash dark first
+        var theme = 'light';
         try {
-            if (localStorage.getItem('car-market-theme') === 'light') {
-                document.documentElement.dataset.theme = 'light';
+            if (localStorage.getItem('car-market-theme') === 'dark') {
+                theme = 'dark';
             }
         } catch (e) {
-            // No storage: stay dark
+            // No storage: light
+        }
+        document.documentElement.dataset.theme = theme;
+        if (theme === 'dark') {
+            document.querySelector('meta[name="theme-color"]').setAttribute('content', '#08080a');
         }
     </script>
 </head>
