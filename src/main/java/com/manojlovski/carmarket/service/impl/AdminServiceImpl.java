@@ -4,6 +4,7 @@ import com.manojlovski.carmarket.config.exception.ConflictException;
 import com.manojlovski.carmarket.config.exception.NotFoundException;
 import com.manojlovski.carmarket.config.security.context.SecurityContext;
 import com.manojlovski.carmarket.dto.request.AdminSearchRequest;
+import com.manojlovski.carmarket.dto.request.CarPromotionRequest;
 import com.manojlovski.carmarket.dto.request.CarSearchRequest;
 import com.manojlovski.carmarket.dto.response.AdminAccountResponse;
 import com.manojlovski.carmarket.dto.response.AdminReportResponse;
@@ -103,6 +104,26 @@ public class AdminServiceImpl implements AdminService {
         carSearch.setPage(search.getPage());
         carSearch.setSize(search.pageSize());
         return carService.search(carSearch, CarSearchRepository.Options.adminList());
+    }
+
+    @Override
+    @Transactional
+    public CarResponse promoteCar(String id, CarPromotionRequest request) {
+        // Locked like a seller's edit (CarServiceImpl.update): saving writes every column, so without the lock
+        // one of the two could write back the other's old values
+        Car car = carRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("Car with the id: " + id + " not found"));
+        if (request.getHighlighted() != null) {
+            car.setHighlighted(request.getHighlighted());
+        }
+        if (request.getSponsored() != null) {
+            car.setSponsored(request.getSponsored());
+        }
+        carRepository.save(car);
+        log.info("admin {} set car {} ({} {} {}, seller {}) highlighted={} sponsored={}", adminName(), id, car.getYear(),
+                forLog(car.getBrand()), forLog(car.getModel()), forLog(car.getCustomer().getName()), car.isHighlighted(),
+                car.isSponsored());
+        return carService.findById(id);
     }
 
     @Override

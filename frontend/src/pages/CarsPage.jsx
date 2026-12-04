@@ -3,14 +3,15 @@ import {Link, useSearchParams} from 'react-router-dom';
 import CarCard from '../components/CarCard.jsx';
 import Pagination, {usePageParam, useStayWithinPages} from '../components/Pagination.jsx';
 import {LoadError, Loading, PageHeader} from '../components/PageParts.jsx';
-import {BRANDS, FUEL_TYPES, SELLER_TYPES, SORT_ORDERS, TRANSMISSIONS, YEARS} from '../constants.js';
+import {BRANDS, COLORS, FUEL_TYPES, SELLER_TYPES, SORT_ORDERS, TRANSMISSIONS, YEARS} from '../constants.js';
 import {useDebouncedParam, useLoad, useTitle, withParam} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
 import {apiSearchParams, SKOPJE_CITY_FILTER} from '../municipalities.js';
 import {useSession} from '../session/SessionContext.jsx';
 
 // The filters behind "More filters". Price counts as one, whether it has a lower limit, an upper one or both.
-const DETAILED_FILTERS = ['brand', 'price', 'minYear', 'maxYear', 'maxMileage', 'fuelType', 'transmission', 'sellerType'];
+const DETAILED_FILTERS = ['brand', 'price', 'minYear', 'maxYear', 'maxMileage', 'fuelType', 'transmission', 'color',
+    'sellerType'];
 
 // A dropdown filter. Its value lives in the page address, so a search can be bookmarked or shared.
 // hideLabel keeps the label for screen readers only, where the "any" choice already says what it is.
@@ -40,14 +41,15 @@ function SlidersIcon() {
 
 // The seller as a car card shows them: name and type come with each car; phone and city are on their page
 function sellerOf(car) {
-    return {id: car.customerId, name: car.sellerName, slug: car.sellerSlug, sellerType: car.sellerType};
+    return {id: car.customerId, name: car.sellerName, slug: car.sellerSlug, sellerType: car.sellerType,
+        logoUrl: car.sellerLogoUrl};
 }
 
 // Every car for sale, 20 to a page, with search, filters and sorting. Anyone can browse; no login needed.
 // Only the search box and the municipality show at first; the other filters open with "More filters".
 // Sorting sits apart, just above the results.
 export default function CarsPage() {
-    const {t, municipalityOptions, formatNumber} = useLanguage();
+    const {t, municipalityOptions, formatNumber, colorName} = useLanguage();
     const {api} = useSession();
     const [searchParams, setSearchParams] = useSearchParams();
     const [page, setPage] = usePageParam();
@@ -184,6 +186,8 @@ export default function CarsPage() {
                         <FilterSelect label={t('filters.transmission')} name="transmission"
                                       anyLabel={t('filters.anyTransmission')}
                                       options={TRANSMISSIONS.map(type => [type, t(`transmission.${type}`)])} {...selectProps}/>
+                        <FilterSelect label={t('filters.color')} name="color" anyLabel={t('filters.anyColor')}
+                                      options={Object.keys(COLORS).map(color => [color, colorName(color)])} {...selectProps}/>
                         <FilterSelect label={t('filters.seller')} name="sellerType" anyLabel={t('filters.anySeller')}
                                       options={SELLER_TYPES.map(type => [type, t(`sellerType.${type}`)])} {...selectProps}/>
                     </div>

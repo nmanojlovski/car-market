@@ -1,6 +1,8 @@
 package com.manojlovski.carmarket.config.exception;
 
 import com.manojlovski.carmarket.service.impl.CarPhotoServiceImpl;
+import com.manojlovski.carmarket.service.impl.CustomerServiceImpl;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.tomcat.util.http.fileupload.impl.FileSizeLimitExceededException;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,12 +26,17 @@ public class UploadExceptionHandler {
     // Spring rejects an upload over spring.servlet.multipart.max-file-size or max-request-size before our code
     // runs. Answer with the same kind of error as everything else (413 and a message), instead of a 500.
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public void handleTooLarge(MaxUploadSizeExceededException exception, HttpServletResponse response) throws IOException {
-        response.sendError(HttpStatus.PAYLOAD_TOO_LARGE.value(), message(exception));
+    public void handleTooLarge(MaxUploadSizeExceededException exception, HttpServletRequest request,
+                               HttpServletResponse response) throws IOException {
+        response.sendError(HttpStatus.PAYLOAD_TOO_LARGE.value(), message(exception, request.getRequestURI()));
     }
 
-    // Which limit was hit: Tomcat names it in the cause, either one file being too large or the whole upload
-    String message(MaxUploadSizeExceededException exception) {
+    // Which limit was hit: a company logo has its own, and for car photos Tomcat names it in the cause, either
+    // one file being too large or the whole upload
+    String message(MaxUploadSizeExceededException exception, String path) {
+        if (path != null && path.endsWith("/logo")) {
+            return CustomerServiceImpl.LOGO_TOO_LARGE;
+        }
         for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
             if (cause instanceof FileSizeLimitExceededException) {
                 return "Each photo can be at most " + CarPhotoServiceImpl.MAX_PHOTO_MEGABYTES + " MB";

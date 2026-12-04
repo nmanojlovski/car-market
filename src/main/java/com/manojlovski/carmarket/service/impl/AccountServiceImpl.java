@@ -4,6 +4,7 @@ import com.manojlovski.carmarket.config.exception.ConflictException;
 import com.manojlovski.carmarket.config.exception.ForbiddenException;
 import com.manojlovski.carmarket.config.exception.NotFoundException;
 import com.manojlovski.carmarket.config.security.context.SecurityContext;
+import com.manojlovski.carmarket.config.validation.PasswordRules;
 import com.manojlovski.carmarket.dto.request.AccountRequest;
 import com.manojlovski.carmarket.dto.response.AccountResponse;
 import com.manojlovski.carmarket.model.Account;
@@ -62,6 +63,7 @@ public class AccountServiceImpl implements AccountService {
         requireUniqueUsername(accountRequest.getUsername(), null);
         String email = normalizeEmail(accountRequest.getEmail());
         requireUnusedEmail(email);
+        PasswordRules.requireStrong(accountRequest.getPassword());
 
         Account account = new Account();
         account.setUsername(accountRequest.getUsername());
@@ -90,6 +92,11 @@ public class AccountServiceImpl implements AccountService {
         // for any other. The page sends it back unchanged.
         if (!normalizeEmail(accountRequest.getEmail()).equals(normalizeEmail(account.getEmail()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, EMAIL_CANNOT_CHANGE);
+        }
+
+        // The settings page sends the current password to keep it, which may be from before the rules
+        if (!passwordEncoder.matches(accountRequest.getPassword(), account.getPassword())) {
+            PasswordRules.requireStrong(accountRequest.getPassword());
         }
 
         account.setUsername(accountRequest.getUsername());

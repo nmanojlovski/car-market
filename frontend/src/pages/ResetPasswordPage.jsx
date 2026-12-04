@@ -1,11 +1,12 @@
 import {Link, useNavigate, useSearchParams} from 'react-router-dom';
 import {request} from '../api.js';
-import Field from '../components/Field.jsx';
 import {Form, SubmitButton} from '../components/Form.jsx';
+import NewPasswordFields from '../components/NewPasswordFields.jsx';
 import {PageHeader} from '../components/PageParts.jsx';
 import {useToast} from '../components/Toast.jsx';
 import {useTitle} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
+import {passwordProblem} from '../password.js';
 import {useSession} from '../session/SessionContext.jsx';
 
 // The page the "new password" link opens. After saving, everyone logs in again with the new password, which
@@ -21,8 +22,9 @@ export default function ResetPasswordPage() {
 
     // Sent without the login, which may still hold the old password
     async function handleSubmit({password, repeat}) {
-        if (password !== repeat) {
-            throw new Error(t('reset.mismatch'));
+        const problem = passwordProblem(password, repeat);
+        if (problem) {
+            throw new Error(t(problem));
         }
         await request('POST', '/api/accounts/reset-password', {token, password}, null);
         if (session) {
@@ -48,12 +50,7 @@ export default function ResetPasswordPage() {
         <>
             <PageHeader title={t('reset.title')}/>
             <Form className="form" onSubmit={handleSubmit}>
-                <Field label={t('reset.password')}>
-                    <input name="password" type="password" required maxLength={72} autoComplete="new-password" autoFocus/>
-                </Field>
-                <Field label={t('reset.repeat')}>
-                    <input name="repeat" type="password" required maxLength={72} autoComplete="new-password"/>
-                </Field>
+                <NewPasswordFields label={t('reset.password')} repeatLabel={t('reset.repeat')} autoFocus/>
                 <div className="form-actions">
                     <SubmitButton>{t('reset.submit')}</SubmitButton>
                     <Link className="text-link" to="/forgot-password">{t('reset.newLink')}</Link>

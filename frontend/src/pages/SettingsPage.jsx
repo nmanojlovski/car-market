@@ -1,13 +1,16 @@
 import {useState} from 'react';
 import {Link, Navigate, NavLink, useNavigate, useParams} from 'react-router-dom';
+import {LogoEditor} from '../components/CompanyLogo.jsx';
 import CustomerForm from '../components/CustomerForm.jsx';
 import DangerZone from '../components/DangerZone.jsx';
 import Field, {RequiredLegend} from '../components/Field.jsx';
 import {Form, SubmitButton} from '../components/Form.jsx';
+import NewPasswordFields from '../components/NewPasswordFields.jsx';
 import {LoadError, Loading, PageHeader} from '../components/PageParts.jsx';
 import {useToast} from '../components/Toast.jsx';
 import {useLoad, useTitle} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
+import {passwordProblem} from '../password.js';
 import {sellerPath} from '../paths.js';
 import {useSession} from '../session/SessionContext.jsx';
 
@@ -84,6 +87,7 @@ function PublicSection({customer, reload}) {
             {customer && (
                 <Link className="text-link" to={sellerPath(customer.id, customer.slug)}>{t('settings.viewPublic')} →</Link>
             )}
+            {customer?.sellerType === 'COMPANY' && <LogoEditor customer={customer} onChange={reload}/>}
             {customer ? (
                 <CustomerForm key={customer.id} customer={customer} submitLabel={t('saveChanges')} onSubmit={async values => {
                     await api('PUT', `/api/customers/${customer.id}`, values);
@@ -115,10 +119,23 @@ function LoginSection() {
     // Read from the session, so a change shows straight after saving
     const account = session.account;
 
-    // The email can't be changed (the server refuses), so it is sent back as it is
-    async function saveAccount({username, password}) {
-        const updated = await api('PUT', `/api/accounts/${account.id}`, {username, email: account.email, password});
-        setSession({username, password, account: updated});
+    // The email can't be changed (the server refuses), so it is sent back as it is. The password sent is the one
+    // to have from now on: the new one, or else the current one (the server lets that stay, even if it is from
+    // before the password rules). Asking for the current one keeps a typo in it from becoming the new password.
+    async function saveAccount({username, current, password, repeat}) {
+        if (current !== session.password) {
+            throw new Error(t('account.wrongPassword'));
+        }
+        if (password !== '' || repeat !== '') {
+            const problem = passwordProblem(password, repeat);
+            if (problem) {
+                throw new Error(t(problem));
+            }
+        }
+        const newPassword = password || current;
+        const updated = await api('PUT', `/api/accounts/${account.id}`,
+            {username, email: account.email, password: newPassword});
+        setSession({username, password: newPassword, account: updated});
         toast(t('account.updated'));
         setFormVersion(version => version + 1);
     }
@@ -136,9 +153,11 @@ function LoginSection() {
                        hint={t(account.emailVerified === false ? 'account.emailUnconfirmed' : 'account.emailFixed')}>
                     <input type="email" readOnly value={account.email}/>
                 </Field>
-                <Field label={t('login.password')} hint={t('account.passwordHint')} required>
-                    <input name="password" type="password" required maxLength={72} autoComplete="new-password"/>
+                <Field label={t('account.currentPassword')} hint={t('account.currentPasswordHint')} required>
+                    <input name="current" type="password" required maxLength={72} autoComplete="current-password"/>
                 </Field>
+                <NewPasswordFields label={t('reset.password')} repeatLabel={t('reset.repeat')}
+                                   hint={t('account.newPasswordHint')} optional/>
                 <div className="form-actions">
                     <SubmitButton>{t('saveChanges')}</SubmitButton>
                 </div>

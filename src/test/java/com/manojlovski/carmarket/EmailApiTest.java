@@ -1,6 +1,7 @@
 package com.manojlovski.carmarket;
 
 import com.manojlovski.carmarket.config.security.context.SecurityContext;
+import com.manojlovski.carmarket.config.validation.PasswordRules;
 import com.manojlovski.carmarket.dto.response.AccountResponse;
 import com.manojlovski.carmarket.dto.response.VerifyEmailResponse;
 import com.manojlovski.carmarket.model.Account;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -153,8 +155,8 @@ class EmailApiTest extends IntegrationTest {
 
     @Test
     void passwordsMayHaveAtMost72Bytes(CapturedOutput output) {
-        // 42 Cyrillic letters are 84 bytes, more than BCrypt takes (it would throw, answering 500)
-        String tooLong = "лозинка".repeat(6);
+        // 42 Cyrillic letters and a digit are 85 bytes, more than BCrypt takes (it would throw, answering 500)
+        String tooLong = "Лозинка".repeat(6) + "1";
         String username = "bytes-" + UUID.randomUUID().toString().substring(0, 8);
         ResponseEntity<Map> signup = rest.postForEntity("/api/accounts",
                 Map.of("username", username, "email", username + "@example.com", "password", tooLong), Map.class);
@@ -165,8 +167,60 @@ class EmailApiTest extends IntegrationTest {
         forgot(emailOf(user));
         String token = token(awaitEmail(output, emailOf(user), "Нова лозинка за Car Market", 1), "reset-password");
         assertError(reset(token, tooLong), BAD_REQUEST, null);
-        // 36 Cyrillic letters are 72 bytes, which is fine
-        assertThat(reset(token, "лозинка".repeat(5) + "а").getStatusCode()).isEqualTo(NO_CONTENT);
+        // 35 Cyrillic letters and 2 digits are 72 bytes, which is fine
+        assertThat(reset(token, "Лозинка" + "лозинка".repeat(4) + "12").getStatusCode()).isEqualTo(NO_CONTENT);
+    }
+
+    @Test
+    void newPasswordsNeed10CharactersAnUppercaseAndALowercaseLetterAndADigit() {
+        for (String weak : List.of("Short-p1", "no-uppercase-password-1", "NO-LOWERCASE-PASSWORD-1",
+                "No-digit-in-this-password")) {
+            String username = "weak-" + UUID.randomUUID().toString().substring(0, 8);
+            assertError(rest.postForEntity("/api/accounts", Map.of("username", username, "email",
+                    username + "@example.com", "password", weak, "termsAccepted", true), Map.class), BAD_REQUEST,
+                    PasswordRules.TOO_WEAK);
+        }
+        String username = "cyrillic-" + UUID.randomUUID().toString().substring(0, 8);
+        assertThat(rest.postForEntity("/api/accounts", Map.of("username", username, "email",
+                username + "@example.com", "password", "Лозинкало1", "termsAccepted", true), String.class).getStatusCode())
+                .as("exactly 10, in Cyrillic").isEqualTo(CREATED);
+
+        // In the settings: a new password follows the rules, the current one may stay as it is
+        User user = signUp();
+        String url = "/api/accounts/" + user.accountId();
+        assertError(as(user).exchange(url, HttpMethod.PUT, new HttpEntity<>(Map.of("username", user.username(),
+                "email", emailOf(user), "password", "Short-p1")), Map.class), BAD_REQUEST, PasswordRules.TOO_WEAK);
+        assertThat(as(user).exchange(url, HttpMethod.PUT, new HttpEntity<>(accountBody(user.username(), emailOf(user))),
+                String.class).getStatusCode()).isEqualTo(OK);
+    }
+
+    @Test
+    void aPasswordFromBeforeTheRulesMayStayButNotBeChosenAgain() {
+        String id = UUID.randomUUID().toString().substring(0, 8);
+        Account old = saveOldAccount("old-" + id, "old-" + id + "@example.com");
+        old.setPassword(passwordEncoder.encode("old-password"));
+        accountRepository.save(old);
+        // By email, which stays when the username changes
+        TestRestTemplate asOld = rest.withBasicAuth(old.getEmail(), "old-password");
+        String url = "/api/accounts/" + old.getId();
+
+        Map<String, Object> keep = Map.of("username", "renamed-" + id, "email", old.getEmail(), "password", "old-password");
+        assertThat(asOld.exchange(url, HttpMethod.PUT, new HttpEntity<>(keep), String.class).getStatusCode()).isEqualTo(OK);
+        Map<String, Object> otherWeak = Map.of("username", "renamed-" + id, "email", old.getEmail(), "password", "new-password");
+        assertError(asOld.exchange(url, HttpMethod.PUT, new HttpEntity<>(otherWeak), Map.class), BAD_REQUEST,
+                PasswordRules.TOO_WEAK);
+    }
+
+    @Test
+    void aWeakNewPasswordLeavesTheLinkUnused(CapturedOutput output) {
+        User user = signUp();
+        forgot(emailOf(user));
+        String token = token(awaitEmail(output, emailOf(user), "Нова лозинка за Car Market", 1), "reset-password");
+
+        assertError(reset(token, "brand-new-password"), BAD_REQUEST, PasswordRules.TOO_WEAK);
+        assertThat(reset(token, "Brand-new-password-1").getStatusCode()).isEqualTo(NO_CONTENT);
+        assertThat(rest.withBasicAuth(user.username(), "Brand-new-password-1").getForEntity("/api/accounts/me",
+                String.class).getStatusCode()).isEqualTo(OK);
     }
 
     @Test
@@ -207,11 +261,11 @@ class EmailApiTest extends IntegrationTest {
         assertThat(output.getAll()).doesNotContain("Email to " + nobody);
 
         String token = token(email, "reset-password");
-        assertThat(reset(token, "brand-new-password").getStatusCode()).isEqualTo(NO_CONTENT);
+        assertThat(reset(token, "Brand-new-password-1").getStatusCode()).isEqualTo(NO_CONTENT);
         assertThat(as(user).getForEntity("/api/accounts/me", String.class).getStatusCode()).isEqualTo(UNAUTHORIZED);
-        assertThat(rest.withBasicAuth(user.username(), "brand-new-password").getForEntity("/api/accounts/me", String.class)
+        assertThat(rest.withBasicAuth(user.username(), "Brand-new-password-1").getForEntity("/api/accounts/me", String.class)
                 .getStatusCode()).isEqualTo(OK);
-        assertError(reset(token, "another-password"), BAD_REQUEST, AccountEmailServiceImpl.LINK_USED);
+        assertError(reset(token, "Another-password-2"), BAD_REQUEST, AccountEmailServiceImpl.LINK_USED);
 
         assertThat(awaitEmail(output, address, "Лозинката на Car Market е сменета", 1))
                 .contains("https://cars.example/forgot-password");
@@ -229,14 +283,14 @@ class EmailApiTest extends IntegrationTest {
                 link.setExpiresAt(Instant.now().minusSeconds(1));
             }
         });
-        assertError(reset(expired, "brand-new-password"), BAD_REQUEST, AccountEmailServiceImpl.LINK_EXPIRED);
+        assertError(reset(expired, "Brand-new-password-1"), BAD_REQUEST, AccountEmailServiceImpl.LINK_EXPIRED);
 
         oneMinuteLater(user);
         forgot(address);
         String token = token(awaitEmail(output, address, "Нова лозинка за Car Market", 2), "reset-password");
-        assertThat(reset(token, "brand-new-password").getStatusCode()).isEqualTo(NO_CONTENT);
+        assertThat(reset(token, "Brand-new-password-1").getStatusCode()).isEqualTo(NO_CONTENT);
         // The link reached the inbox, so the email counts as confirmed
-        AccountResponse account = rest.withBasicAuth(user.username(), "brand-new-password")
+        AccountResponse account = rest.withBasicAuth(user.username(), "Brand-new-password-1")
                 .getForObject("/api/accounts/me", AccountResponse.class);
         assertThat(account.isEmailVerified()).isTrue();
     }

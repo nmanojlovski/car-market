@@ -68,4 +68,13 @@ public class Car extends BaseModel {
     @ManyToOne
     @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
+
+    // Only admins set these two (PUT /api/admin/cars/{id}/promotion); the seller's own changes keep them.
+    // Highlighted: the card is orange.
+    @Column(nullable = false)
+    private boolean highlighted;
+
+    // Sponsored: moved up in the public search (CarSearchRepository) and marked as sponsored on its card
+    @Column(nullable = false)
+    private boolean sponsored;
 }
