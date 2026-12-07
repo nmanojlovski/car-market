@@ -11,6 +11,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -22,6 +23,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 
 import java.io.IOException;
 
@@ -34,10 +36,15 @@ public class SecurityConfig {
     public static final String BLOCKED_MESSAGE = "This account has been blocked";
 
     private final UserDetailsService userDetailsService;
+    private final LoginThrottle loginThrottle;
+    private final ClientIp clientIp;
 
     @Bean
     public SecurityFilterChain basicAuthFilterChain(HttpSecurity http) throws Exception {
         return http
+                // Made here rather than as a bean: Spring Boot would also run a Filter bean on every request,
+                // outside Spring Security
+                .addFilterBefore(new LoginThrottleFilter(loginThrottle, clientIp), BasicAuthenticationFilter.class)
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -78,6 +85,10 @@ public class SecurityConfig {
     // its own login box; other clients get it, as HTTP Basic expects.
     private static void refuseLogin(HttpServletRequest request, HttpServletResponse response,
                                     AuthenticationException exception) throws IOException {
+        // Counted by LoginThrottleFilter. A wrong username comes as BadCredentialsException too.
+        if (exception instanceof BadCredentialsException) {
+            request.setAttribute(LoginThrottleFilter.WRONG_PASSWORD, true);
+        }
         if (exception instanceof DisabledException) {
             response.sendError(HttpStatus.UNAUTHORIZED.value(), BLOCKED_MESSAGE);
             return;

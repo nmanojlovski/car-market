@@ -3,6 +3,7 @@ import {Link} from 'react-router-dom';
 import {request} from '../api.js';
 import Field from '../components/Field.jsx';
 import {Form, SubmitButton} from '../components/Form.jsx';
+import {useHumanCheck} from '../components/HumanCheck.jsx';
 import {PageHeader} from '../components/PageParts.jsx';
 import {useTitle} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
@@ -12,10 +13,16 @@ import {useLanguage} from '../i18n/LanguageContext.jsx';
 export default function ForgotPasswordPage() {
     const {t} = useLanguage();
     const [sent, setSent] = useState(false);
+    const humanCheck = useHumanCheck();
     useTitle('title.forgotPassword');
 
     async function handleSubmit({email}) {
-        await request('POST', '/api/accounts/forgot-password', {email: email.trim()}, null);
+        try {
+            await request('POST', '/api/accounts/forgot-password', {email: email.trim()}, null, humanCheck.headers);
+        } finally {
+            // Each answer from the "are you human" check works once: a new one for the next try
+            humanCheck.reset();
+        }
         setSent(true);
     }
 
@@ -34,8 +41,9 @@ export default function ForgotPasswordPage() {
                     <Field label={t('signup.email')}>
                         <input name="email" type="email" required maxLength={254} autoComplete="email" autoFocus/>
                     </Field>
+                    {humanCheck.widget}
                     <div className="form-actions">
-                        <SubmitButton>{t('forgot.submit')}</SubmitButton>
+                        <SubmitButton disabled={!humanCheck.ready}>{t('forgot.submit')}</SubmitButton>
                         <Link className="text-link" to="/login">{t('forgot.back')}</Link>
                     </div>
                 </Form>

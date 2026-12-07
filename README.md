@@ -36,6 +36,15 @@ The tests start their own embedded PostgreSQL, so they need no database or Docke
 
 On Windows, use `mvnw.cmd` instead of `./mvnw`.
 
+### On GitHub
+
+Every pull request and every push to `master` builds the web page and the API and runs all the tests
+(`.github/workflows/tests.yml`, the same as `./mvnw verify`). The result shows on the pull request as ✅ or ❌,
+with the details under the **Actions** tab; when tests fail, their reports are kept there as `test-reports`.
+
+To make GitHub refuse to merge a pull request whose tests fail: **Settings → Branches → Add branch ruleset**
+(or **Add rule**) for `master`, turn on **Require status checks to pass**, and pick the **test** check.
+
 ## Web page (React)
 
 The page covers everything the API does (admins also get an admin page, see [Admin](#admin)): sign up and
@@ -354,7 +363,7 @@ never holds up or fails a sign-up; a failed email is logged and the user can ask
 |---|---|---|---|
 | POST | `/api/accounts/verify-email` | anyone | `{"token": "…"}` from the link. 200 with `alreadyVerified` (true if the email was already confirmed, whatever the state of the link); 400 `This link is not valid`, `This link has already been used, or a newer one was sent` or `This link has expired` |
 | POST | `/api/accounts/me/resend-verification` | logged-in users | A new link. 204; 409 if the email is already confirmed or the 2 hours are up; 429 within a minute of the last one or after 5 today |
-| POST | `/api/accounts/forgot-password` | anyone | `{"email": "…"}`. Always 204 |
+| POST | `/api/accounts/forgot-password` | anyone | `{"email": "…"}`. Always 204, except 429 after 10 an hour from one address and 400 without the [human check](#are-you-human-check-cloudflare-turnstile) when it is on |
 | POST | `/api/accounts/reset-password` | anyone | `{"token": "…", "password": "…"}` (the same [password rules](#passwords) as signing up). 204; 400 like `verify-email` |
 
 Accounts (`GET /api/accounts/me` and the others) include `emailVerified`. Signing up with an email that an
@@ -411,6 +420,58 @@ characters, an uppercase letter, a lowercase letter and a digit`. Sending the cu
 one from before these rules, and logging in never checks them, so older accounts keep working. The page checks
 the same while the password is typed (`frontend/src/password.js`), so keep the two alike.
 
+## Limits on logins and sign-ups
+
+With HTTP Basic every request is a login, so without limits anyone could try thousands of passwords. The
+numbers are `app.limits.*` in `application.properties`:
+
+| What | Limit | Then |
+|---|---|---|
+| Wrong passwords for one username or email, from one address | 10 in 15 minutes | that address and username wait 15 minutes |
+| Wrong passwords from one address, for any accounts | 50 in 15 minutes | that address waits 15 minutes |
+| New accounts from one address | 5 an hour | that address waits until the hour is up |
+| "Forgot password" requests from one address | 10 an hour | that address waits until the hour is up |
+
+- While waiting, the answer is 429 with a `Retry-After` header (in seconds) and a message like
+  `Too many failed logins. Try again in 15 minutes.`; the page shows it in the visitor's language. A login is
+  refused even with the right password, which isn't checked at all, so a guesser can't tell when they got it.
+- A whole account is never locked for everyone, or anyone could lock someone else out (the admin, say) by typing
+  their username with wrong passwords. From another address the right password still works.
+- The right password starts the count for that address and username over. Upper and lower case count together.
+- Only accounts actually made count towards the sign-up limit, so a few tries at a free username don't use it up.
+  The limits on each account's emails (see [Email](#email)) still apply on top of the "forgot password" one.
+- The counts are kept in memory (`LoginThrottle.java`, `RequestLimits.java`): a restart forgets them, and with
+  more than one server each would count on its own; they'd then belong in the database or in Redis.
+- Many people on mobile data can share one address (carrier NAT). If they ever get in each other's way, raise
+  `app.limits.login-failures-per-ip`.
+
+### The visitor's address behind a proxy
+
+On Render (and behind Cloudflare) the connection comes from the proxy, which puts the visitor's address in a
+header. Set `CLIENT_IP_HEADER` to that header, or every visitor looks like the proxy and all share one limit:
+
+- **Cloudflare in front (proxied, orange cloud):** `CF-Connecting-IP`.
+- **Render alone:** `X-Forwarded-For`; the last address in it is used, the one Render's proxy saw (the ones
+  before it are whatever the visitor sent).
+
+Only name a header your proxy always sets: anyone can send any header, and trusting a fake one would let a
+guesser pick a new address for every try. Behind Cloudflare, the `onrender.com` address can still be reached
+directly, with a made-up `CF-Connecting-IP`; to close that, only let Cloudflare's addresses in.
+
+### "Are you human" check (Cloudflare Turnstile)
+
+The sign-up and "forgot password" forms can show Cloudflare Turnstile, which is free. It is off while its two keys
+aren't set (locally and in the tests), and then the forms work as before. To turn it on:
+
+1. Cloudflare → **Turnstile** → **Add widget**: a name, the hostnames `mycars.mk` and `localhost`, mode **Managed**.
+2. Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` on Render to the two keys it shows. Both or neither: one
+   without the other stops the app from starting. The secret key never goes into git.
+
+The server puts the site key in each page (`<meta name="turnstile-site-key">`); the page then shows the widget
+and sends its answer in the `X-Turnstile-Token` header. `HumanCheck.java` asks Cloudflare whether it is real
+before doing anything else: without a real one the answer is 400 `Confirm that you're not a robot`, and 503 `The
+check that you're not a robot isn't working right now` when Cloudflare can't be reached.
+
 ## API
 
 Reading cars, sellers and photos is open to everyone. Everything else, except sign-up, uses HTTP Basic auth
@@ -418,7 +479,7 @@ with your username or email, and your password.
 
 | Method | Path | Who can call it | What it does |
 |---|---|---|---|
-| POST | `/api/accounts` | anyone | Sign up with `username` (which can't contain `@`), `email` (kept in lower case) and `password` (see [Passwords](#passwords)). Sends a link to confirm the email (see [Email](#email)) |
+| POST | `/api/accounts` | anyone | Sign up with `username` (which can't contain `@`), `email` (kept in lower case) and `password` (see [Passwords](#passwords)). Sends a link to confirm the email (see [Email](#email)). 429 after 5 new accounts an hour from one address, 400 without the [human check](#are-you-human-check-cloudflare-turnstile) when it is on |
 | GET | `/api/accounts/me` | logged-in users | Your own account |
 | GET, PUT, DELETE | `/api/accounts/{id}` | that account only | Read, change or delete your account. The email can't change, and a different `password` follows the [password rules](#passwords) (sending the current one keeps it). Deleting it also deletes your seller profile and cars |
 | GET | `/api/customers/{id}` | anyone | One seller's profile |
