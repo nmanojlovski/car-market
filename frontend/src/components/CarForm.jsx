@@ -7,6 +7,7 @@ import Dropdown from './Dropdown.jsx';
 import Field, {RequiredLegend} from './Field.jsx';
 import {Form, SubmitButton} from './Form.jsx';
 import Price from './Price.jsx';
+import PromotionOptions from './PromotionOptions.jsx';
 
 let nextPhotoKey = 0;
 
@@ -108,6 +109,9 @@ export default function CarForm({car, onSubmit, onCancel}) {
         }, {
             removedPhotoIds: (car?.photoIds ?? []).filter(photoId => !keptPhotoIds.includes(photoId)),
             newPhotos: newPhotos.map(photo => photo.blob),
+        }, {
+            highlighted: values.promoteHighlighted === 'on',
+            sponsored: values.promoteSponsored === 'on',
         });
     }
 
@@ -207,6 +211,7 @@ export default function CarForm({car, onSubmit, onCancel}) {
                 {photoError && <div className="form-error" role="alert">{photoError}</div>}
             </div>
 
+            <PromotionOptions car={car}/>
             <div className="form-actions full">
                 <SubmitButton disabled={preparing}>{car ? t('saveChanges') : t('carForm.submitNew')}</SubmitButton>
                 <button type="button" className="button secondary" onClick={onCancel}>{t('cancel')}</button>

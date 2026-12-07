@@ -38,11 +38,15 @@ export default function MyCarsPage() {
     const [searchParams, setSearchParams] = useSearchParams();
     const editId = searchParams.get('edit');
     const listNew = searchParams.has('new');
+    // "Promote" opens the form at the services (?promote=1 from a car's page)
+    const [promoting, setPromoting] = useState(false);
+    const promoteParam = searchParams.has('promote');
     useEffect(() => {
         if (!(editId || listNew) || !data) {
             return;
         }
         setSearchParams({}, {replace: true});
+        setPromoting(promoteParam);
         if (listNew) {
             setEditing(null);
             return;
@@ -59,16 +63,17 @@ export default function MyCarsPage() {
             }, () => {
             });
         }
-    }, [editId, listNew, data, setSearchParams, api]);
+    }, [editId, listNew, promoteParam, data, setSearchParams, api]);
 
-    // Scroll an opened form just below the sticky top bar instead of underneath it
+    // Scroll an opened form (or its services, for "Promote") just below the sticky top bar instead of underneath it
     useEffect(() => {
-        if (editing !== undefined && formSlot.current) {
+        const target = promoting ? document.getElementById('promote') : formSlot.current;
+        if (editing !== undefined && target) {
             const topbarHeight = document.querySelector('.topbar').offsetHeight;
-            const top = formSlot.current.getBoundingClientRect().top + window.scrollY - topbarHeight - 16;
+            const top = target.getBoundingClientRect().top + window.scrollY - topbarHeight - 16;
             window.scrollTo({top, behavior: 'smooth'});
         }
-    }, [editing]);
+    }, [editing, promoting]);
 
     if (error) {
         return <LoadError error={error}/>;
@@ -98,18 +103,21 @@ export default function MyCarsPage() {
     }
 
     // Saves the car's details and photo changes in one request, so either all of it is saved or none of it
-    // (an error then shows above the form, which stays open)
-    async function saveCar(values, photos) {
+    // (an error then shows above the form, which stays open). Then turns on the services ticked in the form.
+    async function saveCar(values, photos, promotions) {
         const form = new FormData();
         form.append('car', new Blob([JSON.stringify(values)], {type: 'application/json'}));
         photos.removedPhotoIds.forEach(photoId => form.append('removePhotoIds', photoId));
         photos.newPhotos.forEach((blob, index) => form.append('files', blob, `photo-${index + 1}.jpg`));
-        if (editing) {
-            await api('PUT', `/api/cars/${editing.id}`, form);
-        } else {
-            await api('POST', '/api/cars', form);
+        const saved = editing
+            ? await api('PUT', `/api/cars/${editing.id}`, form)
+            : await api('POST', '/api/cars', form);
+        const promote = promotions.highlighted || promotions.sponsored;
+        if (promote) {
+            await api('POST', `/api/cars/${saved.id}/promotions`, promotions);
         }
-        toast(editing ? t('myCars.updated') : t('myCars.listed'));
+        toast(promote ? t('myCars.promoted') : editing ? t('myCars.updated') : t('myCars.listed'));
+        setPromoting(false);
         const listedNew = !editing;
         setEditing(undefined);
         // A new car is the newest, so it is at the top of page 1
@@ -149,7 +157,10 @@ export default function MyCarsPage() {
                 {editing !== undefined && (
                     <>
                         <CarForm key={editing?.id ?? 'new'} car={editing} onSubmit={saveCar}
-                                 onCancel={() => setEditing(undefined)}/>
+                                 onCancel={() => {
+                                     setEditing(undefined);
+                                     setPromoting(false);
+                                 }}/>
                         <div style={{height: 24}}/>
                     </>
                 )}
@@ -160,8 +171,17 @@ export default function MyCarsPage() {
                         {cars.map(car => (
                             <CarCard key={car.id} car={car} actions={
                                 <>
-                                    <button type="button" className="button small" onClick={() => setEditing(car)}>
+                                    <button type="button" className="button small" onClick={() => {
+                                        setPromoting(false);
+                                        setEditing(car);
+                                    }}>
                                         {t('edit')}
+                                    </button>
+                                    <button type="button" className="button small secondary" onClick={() => {
+                                        setPromoting(true);
+                                        setEditing(car);
+                                    }}>
+                                        {t('myCars.promote')}
                                     </button>
                                     <button type="button" className="button small secondary" disabled={deletingId === car.id}
                                             onClick={() => deleteCar(car)}>

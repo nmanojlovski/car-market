@@ -123,6 +123,9 @@ export default function CarDetailsPage() {
                     )}
                     <p className="muted">{t('details.listed', {date: formatDate(car.createdAt)})}</p>
                     {isMine && <Link className="button" to={`/my-cars?edit=${car.id}`}>{t('details.edit')}</Link>}
+                    {isMine && (
+                        <Link className="button secondary" to={`/my-cars?edit=${car.id}&promote=1`}>{t('details.promote')}</Link>
+                    )}
                     {!isMine && <HeartButton carId={car.id} withLabel/>}
                     <ShareButtons path={carPath(car)}/>
                     <section className="seller-box">

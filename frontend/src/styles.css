@@ -664,8 +664,9 @@ option {
     box-shadow: inset 0 0 0 1px var(--border);
 }
 
+/* The picture gives way on a phone, so the name and the price (which doesn't wrap) still fit */
 .car-preview .car-art {
-    width: 160px;
+    width: min(160px, 40%);
     flex-shrink: 0;
 }
 
@@ -1027,6 +1028,7 @@ a.seller-link:hover {
 
 .card-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: auto;
 }
@@ -2089,7 +2091,7 @@ textarea:focus {
 
 .car-preview .preview-photo {
     flex-shrink: 0;
-    width: 160px;
+    width: min(160px, 40%);
     height: 100px;
     border-radius: 8px;
     object-fit: cover;
@@ -3291,4 +3293,168 @@ input[readonly] {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+}
+
+/* The services a seller can add to a listing (PromotionOptions.jsx): two options side by side, each a checkbox
+   with a small drawing of what it does */
+.promotions {
+    /* A fieldset is as wide as its content by default, which would widen the whole form on a phone */
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.promotions legend {
+    padding: 0;
+    font-family: var(--display);
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+}
+
+.promotions-intro {
+    margin: 4px 0 12px;
+}
+
+.promotion-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    gap: 14px;
+}
+
+.promotion-option {
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface-raised);
+    cursor: pointer;
+}
+
+.promotion-option:has(input:checked) {
+    border-color: var(--highlight-border);
+    box-shadow: 0 0 0 1px var(--highlight-border);
+}
+
+.promotion-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.promotion-head input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent);
+}
+
+.promotion-head {
+    flex-wrap: wrap;
+}
+
+.promotion-head .badge {
+    margin-left: auto;
+}
+
+.promotion-points {
+    margin: 0;
+    padding-left: 18px;
+    font-size: .9rem;
+}
+
+.promotion-status {
+    font-size: .9rem;
+    font-weight: 700;
+    color: var(--orange);
+}
+
+.promotion-lasts {
+    font-size: .85rem;
+}
+
+/* The drawings: grey shapes standing for cards and search results */
+.promotion-example {
+    display: grid;
+    gap: 6px;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--surface);
+}
+
+.promotion-example.cards {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.mini-card {
+    display: grid;
+    gap: 4px;
+    padding: 5px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-raised);
+}
+
+.mini-card.highlighted {
+    border: 2px solid var(--highlight-border);
+    background: var(--highlight-bg);
+    box-shadow: var(--highlight-glow);
+}
+
+.mini-photo {
+    display: block;
+    height: 26px;
+    border-radius: 5px;
+    background: var(--border);
+}
+
+.mini-line {
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--border);
+}
+
+.mini-line.short {
+    width: 55%;
+}
+
+.mini-result {
+    display: grid;
+    grid-template-columns: 18px 40px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-size: .75rem;
+}
+
+.mini-result .mini-photo {
+    height: 22px;
+}
+
+.mini-result.sponsored {
+    background: rgba(255, 106, 0, .12);
+}
+
+.mini-gap {
+    color: var(--muted);
+    line-height: 1;
+    text-align: center;
+}
+
+.mini-place {
+    color: var(--muted);
+    font-weight: 700;
+}
+
+/* The real tag sits on a card's photo; here it sits in the row */
+.mini-result .sponsored-tag {
+    position: static;
+    font-size: .62rem;
 }

@@ -120,11 +120,14 @@ public class AdminServiceImpl implements AdminService {
         // one of the two could write back the other's old values
         Car car = carRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new NotFoundException("Car with the id: " + id + " not found"));
+        // An admin's choice is for good: on with no end, or off, ending what the seller turned on
         if (request.getHighlighted() != null) {
             car.setHighlighted(request.getHighlighted());
+            car.setHighlightedUntil(null);
         }
         if (request.getSponsored() != null) {
             car.setSponsored(request.getSponsored());
+            car.setSponsoredUntil(null);
         }
         carRepository.save(car);
         log.info("admin {} set car {} ({} {} {}, seller {}) highlighted={} sponsored={}", adminName(), id, car.getYear(),

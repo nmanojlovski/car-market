@@ -69,11 +69,16 @@ public class CarResponse {
     // such cars, so for everyone else this is always false.
     private boolean sellerBlocked;
 
-    // Set by admins: the card is orange
+    // The card is orange
     private boolean highlighted;
 
-    // Set by admins: moved up in the search, and marked as sponsored on the card
+    // A priority listing: on the home page and in the first of every ten places in searches, marked on the card
     private boolean sponsored;
+
+    // When each of the two ends; null while it is off, or when an admin turned it on for good
+    private Instant highlightedUntil;
+
+    private Instant sponsoredUntil;
 
     private Instant createdAt;
 

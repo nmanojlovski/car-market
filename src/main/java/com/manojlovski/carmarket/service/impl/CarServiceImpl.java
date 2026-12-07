@@ -228,6 +228,8 @@ public class CarServiceImpl implements CarService {
         carResponse.setMunicipality(car.getMunicipality());
         carResponse.setHighlighted(car.isHighlighted());
         carResponse.setSponsored(car.isSponsored());
+        carResponse.setHighlightedUntil(car.getHighlightedUntil());
+        carResponse.setSponsoredUntil(car.getSponsoredUntil());
         carResponse.setPhotoIds(photos.stream().map(CarPhotoResponse::id).toList());
         carResponse.setPhotos(photos);
         carResponse.setCustomerId(car.getCustomer().getId());

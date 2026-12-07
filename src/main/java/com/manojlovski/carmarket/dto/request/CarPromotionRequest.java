@@ -11,6 +11,6 @@ public class CarPromotionRequest {
     // The card is orange
     private Boolean highlighted;
 
-    // Moved up in the search and marked as sponsored on its card
+    // A priority listing: on the home page and in the first of every ten places in searches, marked on its card
     private Boolean sponsored;
 }

@@ -8,10 +8,13 @@ import org.springframework.http.ResponseEntity;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Stream;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpMethod.PUT;
@@ -49,7 +52,7 @@ class PromotedCarsApiTest extends IntegrationTest {
     }
 
     @Test
-    void sponsoredCarsTakeTheFirstThreePlacesFiveOfTheFirstTenAndSevenOfTheFirstTwenty() {
+    void priorityCarsTakeTheFirstOfEveryTenPlacesMatchingOnesFirst() {
         User admin = makeAdmin(signUp());
         User seller = signUp();
         String sellerId = createCustomer(seller);
@@ -57,36 +60,63 @@ class PromotedCarsApiTest extends IntegrationTest {
         for (int i = 0; i < 25; i++) {
             createCar(seller, described(word));
         }
-        // Newest first, before anything is sponsored
+        // Newest first, before anything is priority
         List<String> order = searchIds("/api/cars?size=50&q=" + word);
         assertThat(order).hasSize(25);
-        // The 8 oldest are sponsored, and so is a car that doesn't match the search
-        for (String carId : order.subList(17, 25)) {
-            promote(admin, carId, Map.of("sponsored", true));
-        }
-        promote(admin, createCar(seller, new BigDecimal("1000")), Map.of("sponsored", true));
+        // Two that match the search, and two cars that don't
+        Set<String> matching = Set.of(order.get(5), order.get(20));
+        matching.forEach(carId -> promote(admin, carId, Map.of("sponsored", true)));
+        Set<String> others = Set.of(createCar(seller, new BigDecimal("1000")), createCar(seller, new BigDecimal("2000")));
+        others.forEach(carId -> promote(admin, carId, Map.of("sponsored", true)));
 
-        // order.get(17) is the 18th car: places 1, 2, 3, 6, 9, 14 and 18 go to the 18th to 24th cars in turn,
-        // and the 25th, also sponsored, keeps its place at the end
-        List<String> expected = Stream.of(18, 19, 20, 1, 2, 21, 3, 4, 22, 5, 6, 7, 8, 23, 9, 10, 11, 24, 12, 13,
-                14, 15, 16, 17, 25).map(place -> order.get(place - 1)).toList();
-        assertThat(searchIds("/api/cars?size=50&q=" + word)).isEqualTo(expected);
-        // Page by page, nothing is shown twice or left out
+        // 25 matching cars make 3 places (1, 11, 21): the two that match, then one that doesn't, which adds a place
+        List<String> found = searchIds("/api/cars?size=50&seed=1&q=" + word);
+        assertThat(found).hasSize(26);
+        assertThat(Set.of(found.get(0), found.get(10))).isEqualTo(matching);
+        assertThat(others).contains(found.get(20));
+        List<String> rest = new ArrayList<>(order);
+        rest.removeAll(matching);
+        assertThat(found.stream().filter(carId -> !matching.contains(carId) && !others.contains(carId)).toList())
+                .as("the others keep their order").isEqualTo(rest);
+
+        // Page by page, nothing is shown twice or left out, with the same seed
         for (int size : List.of(20, 7)) {
             List<String> pages = new ArrayList<>();
-            for (int page = 0; page * size < 25; page++) {
-                pages.addAll(searchIds("/api/cars?q=" + word + "&size=" + size + "&page=" + page));
+            for (int page = 0; page * size < 26; page++) {
+                pages.addAll(searchIds("/api/cars?seed=1&q=" + word + "&size=" + size + "&page=" + page));
             }
-            assertThat(pages).as("pages of " + size).isEqualTo(expected);
+            assertThat(pages).as("pages of " + size).isEqualTo(found);
         }
-        // Whatever the order chosen
-        assertThat(searchIds("/api/cars?sort=price-desc&q=" + word).subList(0, 3))
-                .allMatch(order.subList(17, 25)::contains);
+        // Whatever the order chosen, and in a random order: some seed puts the other one first
+        assertThat(matching).contains(searchIds("/api/cars?sort=price-desc&seed=1&q=" + word).getFirst());
+        assertThat(IntStream.range(0, 20).mapToObj(seed -> searchIds("/api/cars?size=1&seed=" + seed + "&q=" + word)
+                .getFirst()).collect(Collectors.toSet())).isEqualTo(matching);
 
         // A seller's own page and the admin list keep the plain order
-        assertThat(searchIds("/api/cars?size=50&sellerId=" + sellerId).subList(1, 26)).isEqualTo(order);
+        assertThat(searchIds("/api/cars?size=50&sellerId=" + sellerId).subList(2, 27)).isEqualTo(order);
         assertThat(as(admin).getForObject("/api/admin/cars?size=50&q=" + word, CarPage.class).items().stream()
                 .map(CarResponse::getId).toList()).isEqualTo(order);
+    }
+
+    @Test
+    void theHomePageGetsOnlyPriorityCars() {
+        User admin = makeAdmin(signUp());
+        User seller = signUp();
+        createCustomer(seller);
+        Set<String> priority = new HashSet<>();
+        for (int i = 0; i < 3; i++) {
+            String carId = createCar(seller, new BigDecimal("9000"));
+            promote(admin, carId, Map.of("sponsored", true));
+            priority.add(carId);
+        }
+        createCar(seller, new BigDecimal("9000"));
+
+        CarPage page = rest.getForObject("/api/cars?priority=true&size=6&seed=3", CarPage.class);
+        assertThat(page.items()).extracting(CarResponse::getId).containsExactlyInAnyOrderElementsOf(priority);
+        assertThat(page.totalItems()).isEqualTo(3);
+        assertThat(rest.getForObject("/api/cars?priority=true&size=6&seed=3", CarPage.class).items())
+                .extracting(CarResponse::getId).as("the same seed, the same order")
+                .containsExactlyElementsOf(page.items().stream().map(CarResponse::getId).toList());
     }
 
     @Test

@@ -64,6 +64,13 @@ public class CarSearchRequest {
     // newest (the default), price-asc, price-desc, year-desc or mileage-asc
     private String sort;
 
+    // Only priority cars, in a random order (the home page)
+    private boolean priority;
+
+    // Sets the random order of the priority cars, so it stays the same while a visitor pages through (the web page
+    // sends one of its own per browser tab). Without it the order changes every 10 minutes.
+    private Long seed;
+
     public int pageSize() {
         return Math.min(size, MAX_PAGE_SIZE);
     }

@@ -7,6 +7,7 @@ import com.manojlovski.carmarket.model.Account;
 import com.manojlovski.carmarket.model.enums.Role;
 import com.manojlovski.carmarket.repository.AccountRepository;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,6 +19,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -105,6 +107,16 @@ public abstract class IntegrationTest {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    // A priority car shows in every search, even ones it doesn't match (see PriorityPlacement), and all the tests
+    // share one database: so no test leaves one behind for the next
+    @AfterEach
+    void noPriorityCarsLeft() {
+        jdbcTemplate.update("UPDATE car SET sponsored = false, sponsored_until = NULL WHERE sponsored");
     }
 
     // ---------- Helpers shared by the API tests ----------
