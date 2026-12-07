@@ -28,9 +28,35 @@ function MkFlag() {
     );
 }
 
+// One half of the black double-headed eagle, drawn simply: at the size of the switch only its outline shows
+function EagleHalf(props) {
+    return (
+        <g {...props}>
+            <path d="M63,40 L66,40 L60,24 L56,26 Z"/>
+            <circle cx="56" cy="22" r="5"/>
+            <path d="M52,20 L45,23 L52,25 Z"/>
+            <path d="M64,42 L30,24 L34,32 L25,34 L33,40 L27,45 L37,49 L31,55 L43,57 L64,60 Z"/>
+            <path d="M70,38 L63,38 L62,66 L70,72 Z"/>
+            <path d="M70,70 L62,66 L58,84 L64,80 L70,86 Z"/>
+        </g>
+    );
+}
+
+// For Albanian, which is also an official language in Macedonia
+function AlFlag() {
+    return (
+        <svg viewBox="0 0 140 100" aria-hidden="true">
+            <path fill="#e41e20" d="M0,0 h140 v100 h-140 z"/>
+            <EagleHalf fill="#000"/>
+            <EagleHalf fill="#000" transform="matrix(-1 0 0 1 140 0)"/>
+        </svg>
+    );
+}
+
 const LANGUAGES = [
     {code: 'en', name: 'English', short: 'EN', Flag: UkFlag},
     {code: 'mk', name: 'Македонски', short: 'МК', Flag: MkFlag},
+    {code: 'sq', name: 'Shqip', short: 'SQ', Flag: AlFlag},
 ];
 
 // The flags in the top bar; clicking one switches every text on the page to that language

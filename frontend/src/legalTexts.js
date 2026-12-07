@@ -1,4 +1,4 @@
-// The Terms of Use and the Privacy Policy, in Macedonian and English (see pages/LegalPage.jsx).
+// The Terms of Use and the Privacy Policy, in Macedonian, English and Albanian (see pages/LegalPage.jsx).
 //
 // ************************************************************************************************************
 // ***  THESE ARE DRAFTS. NO LAWYER HAS READ THEM. THEY ARE NOT LEGAL ADVICE AND MUST NOT GO LIVE AS THEY ARE.  ***
@@ -14,6 +14,7 @@
 
 const TODO_LAWYER_MK = '****** ДА СЕ ПРОВЕРИ ОД АДВОКАТ ******';
 const TODO_LAWYER_EN = '****** TO BE CHECKED BY A LAWYER ******';
+const TODO_LAWYER_SQ = '****** PËR T\'U KONTROLLUAR NGA NJË AVOKAT ******';
 
 export const LEGAL = {
     mk: {
@@ -304,6 +305,152 @@ export const LEGAL = {
                 {
                     h: '11. Changes',
                     p: ['This policy may change. The date of the last change is at the top.'],
+                },
+            ],
+        },
+    },
+    sq: {
+        terms: {
+            title: 'Kushtet e përdorimit',
+            updated: 'Ndryshimi i fundit: ****** DATA ******',
+            sections: [
+                {
+                    h: '1. Kush jemi ne',
+                    p: [
+                        'Car Market („faqja“) është faqe shpalljesh për vetura të përdorura në Maqedoni. E drejton ****** EMRI I KOMPANISË OSE I PERSONIT QË E DREJTON FAQEN ******, me adresë ****** ADRESA ******, numri amë/numri tatimor (EMBS/EDB) ****** NUMRI ******.',
+                        'Kontakti: ****** EMAIL-I PËR KONTAKT ******.',
+                    ],
+                },
+                {
+                    h: '2. Për çfarë shërben faqja',
+                    p: [
+                        'Faqja u mundëson shitësve të publikojnë shpallje për vetura dhe blerësve t\'i kërkojnë ato. Car Market është vetëm faqe shpalljesh: nuk është palë në asnjë shitje, nuk i kontrollon veturat dhe nuk garanton që shpalljet, çmimet ose pronësia e veturave janë të sakta.',
+                        'Blerësi dhe shitësi e marrin vesh shitjen drejtpërdrejt mes vete, me rrezikun e tyre. Rekomandojmë që vetura të kontrollohet dhe dokumentet e saj të verifikohen para pagesës.',
+                    ],
+                },
+                {
+                    h: '3. Llogaria jote',
+                    items: [
+                        'Për të hapur llogari duhet të jesh mbi 18 vjeç. ' + TODO_LAWYER_SQ,
+                        'Të dhënat me të cilat regjistrohesh duhet të jenë të sakta. Email-i yt konfirmohet me një link që vlen 2 orë; përndryshe llogaria fshihet.',
+                        'Mbaje fjalëkalimin të fshehtë. Je përgjegjës për gjithçka që bëhet përmes llogarisë sate.',
+                        'Llogarinë mund ta fshish në çdo kohë te „Cilësimet e profilit“. Me këtë fshihen edhe profili yt i shitësit dhe shpalljet e tua.',
+                    ],
+                },
+                {
+                    h: '4. Shpalljet',
+                    items: [
+                        'Shpallja duhet të jetë e vërtetë dhe për një veturë që vërtet e shet ose ke të drejtë ta shesësh.',
+                        'Ngarko fotografi vetëm nëse ke të drejtë t\'i përdorësh. Duke i publikuar, na lejon t\'i shfaqim në faqe.',
+                        'Këto janë publike: emri i shitësit, lloji, qyteti, telefoni (nëse e vendos), pini në hartë (nëse e vendos) dhe shpalljet.',
+                        'Mund ta heqim çdo shpallje ose profil që i shkel këto kushte, pa njoftim paraprak. ' + TODO_LAWYER_SQ,
+                    ],
+                },
+                {
+                    h: '5. Çfarë nuk lejohet',
+                    items: [
+                        'Shpallje të rreme, mashtruese ose të përsëritura për të njëjtën veturë.',
+                        'Fotografi ose të dhëna personale të të tjerëve pa leje.',
+                        'Përmbajtje fyese, e paligjshme ose çorientuese, dhe reklama që nuk janë për vetura.',
+                        'Mbledhja automatike e shpalljeve ose e të dhënave nga faqja, dhe përpjekjet për të prishur funksionimin e saj.',
+                    ],
+                },
+                {
+                    h: '6. Raportimet dhe moderimi',
+                    p: ['Çdo përdorues i kyçur mund të raportojë një shpallje ose një shitës. Administratorët i shqyrtojnë raportimet dhe mund të heqin një shpallje ose të bllokojnë një llogari. ****** PËRSHKRUAJ PROCEDURËN E ANKESËS NDAJ BLLOKIMIT, NËSE EKZISTON ******'],
+                },
+                {
+                    h: '7. Përgjegjësia',
+                    p: ['Faqja ofrohet „ashtu siç është“. Në masën që e lejon ligji, nuk jemi përgjegjës për dëmet që rrjedhin nga shpalljet, nga marrëveshjet mes përdoruesve ose nga ndërprerja e funksionimit të faqes. ' + TODO_LAWYER_SQ],
+                },
+                {
+                    h: '8. Ndryshimet e kushteve',
+                    p: ['Këto kushte mund të ndryshojnë. Data e ndryshimit të fundit është në krye. Për një ndryshim të rëndësishëm do të të njoftojmë në faqe ose me email. ****** VENDOS SAKTËSISHT SI NJOFTOHEN PËRDORUESIT ******'],
+                },
+                {
+                    h: '9. E drejta e zbatueshme dhe mosmarrëveshjet',
+                    p: ['Zbatohet e drejta e ****** SHTETI ****** (Maqedonia). Për mosmarrëveshjet është kompetente ****** GJYKATA KOMPETENTE ******. ' + TODO_LAWYER_SQ],
+                },
+            ],
+        },
+        privacy: {
+            title: 'Politika e privatësisë',
+            updated: 'Ndryshimi i fundit: ****** DATA ******',
+            sections: [
+                {
+                    h: '1. Kush i përpunon të dhënat',
+                    p: ['Kontrollues i të dhënave të tua personale është ****** EMRI I KOMPANISË OSE I PERSONIT ******, ****** ADRESA ******. Kontakti për pyetje rreth të dhënave: ****** EMAIL-I ******. ****** A NEVOJITET OFICER PËR MBROJTJEN E TË DHËNAVE PERSONALE? KONTROLLO ME AVOKAT ******'],
+                },
+                {
+                    h: '2. Çfarë të dhënash mbledhim',
+                    items: [
+                        'Llogaria: emri i përdoruesit, email-i dhe fjalëkalimi. Fjalëkalimi ruhet vetëm si hash, asnjëherë në formë të lexueshme.',
+                        'Profili i shitësit (jo i detyrueshëm): emri, lloji i shitësit, telefoni, qyteti dhe pini në hartë.',
+                        'Shpalljet: të dhënat e veturës, përshkrimi dhe fotografitë.',
+                        'Raportimet që bën kundër shpalljeve ose shitësve.',
+                        'Kur ke dhënë pëlqimin: data dhe versioni i kushteve që i ke pranuar gjatë regjistrimit.',
+                        'Të dhëna teknike: adresa IP dhe regjistri i kërkesave drejt serverit. ****** KONFIRMO ÇFARË SAKTËSISHT RUHET NË REGJISTRAT (LOGS) DHE PËR SA KOHË ******',
+                    ],
+                },
+                {
+                    h: '3. Pse i përdorim dhe mbi çfarë baze',
+                    items: [
+                        'Që të kesh llogari dhe të publikosh shpallje (zbatimi i kontratës për përdorimin e faqes).',
+                        'Për të të dërguar me email linqet për konfirmim dhe për fjalëkalim të ri (zbatimi i kontratës).',
+                        'Për mbrojtje nga keqpërdorimet dhe mashtrimet, si dhe për moderim (interes legjitim).',
+                        'Për të ruajtur dëshmi që i ke pranuar kushtet (interes legjitim).',
+                        '****** BAZËN LIGJORE PËR ÇDO QËLLIM DUHET TA KONFIRMOJË NJË AVOKAT ******',
+                    ],
+                },
+                {
+                    h: '4. Çfarë është publike',
+                    p: ['Emrin e shitësit, llojin, qytetin, telefonin, pinin në hartë dhe shpalljet i sheh kushdo që e hap faqen, edhe pa llogari. Pinin në hartë vendose te ambientet e biznesit, jo te adresa e shtëpisë. Email-i dhe fjalëkalimi yt nuk janë kurrë publike.'],
+                },
+                {
+                    h: '5. Sa kohë i ruajmë',
+                    items: [
+                        'Llogaria me email të pakonfirmuar fshihet pas 2 orësh.',
+                        'Linqet në email fshihen pas 7 ditësh.',
+                        'Llogaria, profili i shitësit dhe shpalljet fshihen kur e fshin llogarinë. ****** A RUHET DIÇKA MË GJATË (KOPJE REZERVË, AFATE LIGJORE)? SA GJATË? ******',
+                        '****** SA KOHË RUHEN RAPORTIMET DHE REGJISTRAT (LOGS) ******',
+                    ],
+                },
+                {
+                    h: '6. Me kë i ndajmë',
+                    items: [
+                        'Resend (dërgimi i email-ave): merr adresën tënde të email-it dhe tekstin e mesazhit. ****** KONTROLLO NËSE VEPRON NË BE APO NË SHBA DHE NËSE NEVOJITET MARRËVESHJE PËR PËRPUNIMIN E TË DHËNAVE ******',
+                        'OpenStreetMap (hartat dhe kërkimi i vendeve): merr adresën tënde IP kur ngarkohet një hartë ose kërkohet një vend. Nuk u dërgojmë asnjë të dhënë tjetër për ty.',
+                        '****** EMRI I KOMPANISË SË HOSTIMIT KU PUNON FAQJA DHE KU RUHEN TË DHËNAT ******',
+                        'Organet shtetërore, kur këtë e kërkon ligji.',
+                        'Nuk i shesim të dhënat e tua dhe nuk i përdorim për reklamim. ****** KONFIRMO QË KJO ËSHTË E VËRTETË ******',
+                    ],
+                },
+                {
+                    h: '7. Cookies dhe ruajtja në shfletues',
+                    p: ['Faqja nuk përdor cookies për gjurmim dhe nuk përdor analitikë. Shfletuesi yt ruan vetëm gjuhën dhe temën që ke zgjedhur dhe, ndërsa je i kyçur, të dhënat e kyçjes, derisa të çkyçesh ose ta mbyllësh skedën. ****** KONFIRMO NËSE NEVOJITET BANER PËR COOKIES ******'],
+                },
+                {
+                    h: '8. Të drejtat e tua',
+                    items: [
+                        'Të kërkosh qasje në të dhënat e tua dhe një kopje të tyre.',
+                        'T\'i korrigjosh (profilin dhe shpalljet mund t\'i ndryshosh vetë te Cilësimet).',
+                        'T\'i fshish (llogarinë mund ta fshish vetë te Cilësimet).',
+                        'Të kërkosh kufizimin e përpunimit ose të paraqesësh kundërshtim.',
+                        'Të kërkosh bartjen e të dhënave të tua.',
+                        'Kërkesat na i dërgon në ****** EMAIL-I ****** dhe përgjigjemi brenda ****** AFATI ******. Mund të paraqesësh edhe ankesë në Agjencinë për Mbrojtjen e të Dhënave Personale. ****** KONTROLLO EMRIN E SAKTË DHE ADRESËN E AGJENCISË ******',
+                    ],
+                },
+                {
+                    h: '9. Siguria',
+                    p: ['Fjalëkalimet ruhen si hash; linqet për konfirmim dhe për fjalëkalim të ri vlejnë për pak kohë dhe vetëm një herë, dhe në bazën e të dhënave ruhet vetëm hash-i i tyre. ****** KONFIRMO QË FAQJA PUNON VETËM PËRMES HTTPS DHE PËRSHKRUAJ MASAT E TJERA (KOPJE REZERVË, QASJE) ******'],
+                },
+                {
+                    h: '10. Fëmijët',
+                    p: ['Faqja nuk është e destinuar për persona nën 18 vjeç dhe nuk mbledhim me vetëdije të dhënat e tyre. ' + TODO_LAWYER_SQ],
+                },
+                {
+                    h: '11. Ndryshimet',
+                    p: ['Kjo politikë mund të ndryshojë. Data e ndryshimit të fundit është në krye.'],
                 },
             ],
         },

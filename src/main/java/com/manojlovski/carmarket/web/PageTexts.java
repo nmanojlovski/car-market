@@ -15,14 +15,14 @@ import java.util.List;
 import java.util.Locale;
 
 // The words in a page's title and description, which search engines and link previews (Facebook, Viber...)
-// show. They follow the same rule as the web page itself: Macedonian when the browser asks for it first,
-// English otherwise. The numbers are written the same way as on the page too ("€10,500" or "10.500 €").
+// show, in Macedonian ("mk"), English ("en") or Albanian ("sq"). The numbers are written the same way as on the
+// page ("€10,500" in English, "10.500 €" otherwise).
 public record PageTexts(String language) {
 
     private static final String SITE = "Car Market";
 
     public static PageTexts of(HttpServletRequest request) {
-        return new PageTexts(prefersEnglish(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)) ? "en" : "mk");
+        return new PageTexts(preferred(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE)));
     }
 
     // The language of the request being handled, for the emails it causes. The web page sends its own language
@@ -32,22 +32,32 @@ public record PageTexts(String language) {
                 ? of(attributes.getRequest()).language() : "mk";
     }
 
-    // Macedonian is the main language: English only when the request asks for English first. The web page sends
-    // its own language choice with every API request, and a browser's page request has only the browser's.
-    private static boolean prefersEnglish(String acceptLanguage) {
+    // Macedonian is the main language: English or Albanian only when the request asks for it first. The web page
+    // sends its own language choice with every API request, and a browser's page request has only the browser's.
+    private static String preferred(String acceptLanguage) {
         if (acceptLanguage == null || acceptLanguage.isBlank()) {
-            return false;
+            return "mk";
         }
         try {
             List<Locale.LanguageRange> ranges = Locale.LanguageRange.parse(acceptLanguage);
-            return !ranges.isEmpty() && ranges.getFirst().getRange().startsWith("en");
+            String first = ranges.isEmpty() ? "" : ranges.getFirst().getRange();
+            return first.startsWith("en") ? "en" : first.startsWith("sq") ? "sq" : "mk";
         } catch (IllegalArgumentException e) {
-            return false;
+            return "mk";
         }
     }
 
-    private boolean mk() {
-        return "mk".equals(language);
+    // The words for this page's language
+    private String say(String mk, String en, String sq) {
+        return switch (language) {
+            case "en" -> en;
+            case "sq" -> sq;
+            default -> mk;
+        };
+    }
+
+    private boolean english() {
+        return "en".equals(language);
     }
 
     public String siteName() {
@@ -55,21 +65,22 @@ public record PageTexts(String language) {
     }
 
     public String homeTitle() {
-        return SITE + " · " + (mk() ? "Половни автомобили за продажба во Македонија" : "Used cars for sale in Macedonia");
+        return SITE + " · " + say("Половни автомобили за продажба во Македонија", "Used cars for sale in Macedonia",
+                "Vetura të përdorura në shitje në Maqedoni");
     }
 
     public String siteDescription() {
-        return mk()
-                ? "Купи или продај половен автомобил од приватни продавачи и автосалони низ Македонија: пребарувај по марка, цена, година, километража и општина."
-                : "Buy and sell used cars from private sellers and dealers across Macedonia: search by brand, price, year, mileage and municipality.";
+        return say("Купи или продај половен автомобил од приватни продавачи и автосалони низ Македонија: пребарувај по марка, цена, година, километража и општина.",
+                "Buy and sell used cars from private sellers and dealers across Macedonia: search by brand, price, year, mileage and municipality.",
+                "Bli ose shit veturë të përdorur nga shitës privatë dhe sallone në gjithë Maqedoninë: kërko sipas markës, çmimit, vitit, kilometrazhit dhe komunës.");
     }
 
     public String carsTitle() {
-        return (mk() ? "Автомобили за продажба" : "Cars for sale") + " · " + SITE;
+        return say("Автомобили за продажба", "Cars for sale", "Vetura në shitje") + " · " + SITE;
     }
 
     public String notFoundTitle() {
-        return (mk() ? "Страницата не е пронајдена" : "Page not found") + " · " + SITE;
+        return say("Страницата не е пронајдена", "Page not found", "Faqja nuk u gjet") + " · " + SITE;
     }
 
     // "2018 Volkswagen Golf 7 · €10,500 · Car Market"
@@ -83,16 +94,17 @@ public record PageTexts(String language) {
         List<String> facts = new ArrayList<>();
         facts.add(String.valueOf(year));
         if (mileage != null) {
-            facts.add(number(mileage) + (mk() ? " км" : " km"));
+            facts.add(number(mileage) + say(" км", " km", " km"));
         }
         if (fuelType != null) {
             facts.add(fuel(fuelType));
         }
         if (transmission != null) {
-            facts.add(transmission == Transmission.AUTOMATIC ? (mk() ? "Автоматски" : "Automatic") : (mk() ? "Рачен" : "Manual"));
+            facts.add(transmission == Transmission.AUTOMATIC ? say("Автоматски", "Automatic", "Automatik")
+                    : say("Рачен", "Manual", "Manual"));
         }
         if (power != null) {
-            facts.add(number(power) + (mk() ? " КС" : " hp"));
+            facts.add(number(power) + say(" КС", " hp", " KF"));
         }
         String summary = String.join(" · ", facts);
         String words = snippet(description, 160 - summary.length() - 2);
@@ -105,41 +117,43 @@ public record PageTexts(String language) {
 
     // "Auto Plus on Car Market: 3 cars for sale."
     public String sellerDescription(String name, long carCount) {
-        if (mk()) {
-            return carCount == 0 ? name + " на " + SITE + "."
-                    : name + " на " + SITE + ": " + carCount + (carCount == 1 ? " автомобил" : " автомобили") + " за продажба.";
+        String where = name + say(" на ", " on ", " në ") + SITE;
+        if (carCount == 0) {
+            return where + ".";
         }
-        return carCount == 0 ? name + " on " + SITE + "."
-                : name + " on " + SITE + ": " + carCount + (carCount == 1 ? " car" : " cars") + " for sale.";
+        String cars = carCount == 1 ? say(" автомобил за продажба", " car for sale", " veturë në shitje")
+                : say(" автомобили за продажба", " cars for sale", " vetura në shitje");
+        return where + ": " + carCount + cars + ".";
     }
 
     private String fuel(FuelType fuelType) {
         return switch (fuelType) {
-            case PETROL -> mk() ? "Бензин" : "Petrol";
-            case DIESEL -> mk() ? "Дизел" : "Diesel";
-            case HYBRID -> mk() ? "Хибрид" : "Hybrid";
-            case ELECTRIC -> mk() ? "Електричен" : "Electric";
-            case LPG -> mk() ? "Плин (LPG)" : "LPG";
+            case PETROL -> say("Бензин", "Petrol", "Benzinë");
+            case DIESEL -> say("Дизел", "Diesel", "Naftë");
+            case HYBRID -> say("Хибрид", "Hybrid", "Hibrid");
+            case ELECTRIC -> say("Електричен", "Electric", "Elektrik");
+            case LPG -> say("Плин (LPG)", "LPG", "Gaz (LPG)");
         };
     }
 
-    // "€10,500" or "MKD 615,000" in English, "10.500 €" or "615.000 ден." in Macedonian, as the web page writes them
+    // "€10,500" or "MKD 615,000" in English, "10.500 €" or "615.000 ден." in Macedonian ("den." in Albanian), as
+    // the web page writes them
     String price(BigDecimal price, Currency currency) {
         boolean whole = price.stripTrailingZeros().scale() <= 0;
         BigDecimal rounded = price.setScale(whole ? 0 : 2, RoundingMode.HALF_UP);
         String digits = rounded.toPlainString();
         String integer = digits.contains(".") ? digits.substring(0, digits.indexOf('.')) : digits;
         String cents = digits.contains(".") ? digits.substring(digits.indexOf('.') + 1) : "";
-        if (mk()) {
+        if (!english()) {
             String amount = group(integer, '.') + (cents.isEmpty() ? "" : "," + cents);
-            return amount + (currency == Currency.MKD ? " ден." : " €");
+            return amount + (currency == Currency.MKD ? say(" ден.", "", " den.") : " €");
         }
         String amount = group(integer, ',') + (cents.isEmpty() ? "" : "." + cents);
         return currency == Currency.MKD ? "MKD " + amount : "€" + amount;
     }
 
     String number(long value) {
-        return group(String.valueOf(value), mk() ? '.' : ',');
+        return group(String.valueOf(value), english() ? ',' : '.');
     }
 
     private static String group(String digits, char separator) {

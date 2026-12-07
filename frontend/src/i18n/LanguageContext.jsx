@@ -1,7 +1,9 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
 import {ApiError, isBlockedError, setRequestLanguage} from '../api.js';
 import {cityName, cityOptions, municipalityName, municipalityOptions} from '../municipalities.js';
-import {COLOR_NAMES, MK_API_MESSAGES, MK_VALIDATION_MESSAGES, TRANSLATIONS} from './translations.js';
+import {
+    COLOR_NAMES, MK_API_MESSAGES, MK_VALIDATION_MESSAGES, SQ_API_MESSAGES, SQ_VALIDATION_MESSAGES, TRANSLATIONS,
+} from './translations.js';
 
 const LANGUAGE_KEY = 'car-market-language';
 const LanguageContext = createContext(null);
@@ -19,43 +21,50 @@ function initialLanguage() {
     return 'mk';
 }
 
-// "€16,800" in English, "16.800 €" or "1.030.000 ден." in Macedonian. Cents only show when there are any.
-// Macedonian is formatted by hand because not every browser ships Macedonian number formats
-// (some fall back to English without saying so).
+// The denar's short name in each language that writes prices the Macedonian way
+const DENARS = {mk: 'ден.', sq: 'den.'};
+
+// "€16,800" in English, "16.800 €" or "1.030.000 ден." in Macedonian, "1.030.000 den." in Albanian (as it is
+// written in Macedonia). Cents only show when there are any. Formatted by hand because not every browser ships
+// Macedonian or Albanian number formats (some fall back to English without saying so).
 function formatPrice(language, price, currency = 'EUR') {
     const amount = Number(price);
     const digits = Number.isInteger(amount) ? 0 : 2;
-    if (language === 'mk') {
+    if (DENARS[language]) {
         const [whole, cents] = amount.toFixed(digits).split('.');
         const number = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (cents ? `,${cents}` : '');
-        return `${number} ${currency === 'MKD' ? 'ден.' : '€'}`;
+        return `${number} ${currency === 'MKD' ? DENARS[language] : '€'}`;
     }
     return new Intl.NumberFormat('en-GB', {
         style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits,
     }).format(amount);
 }
 
-// "125,000" in English, "125.000" in Macedonian
+// "125,000" in English, "125.000" in Macedonian and Albanian
 function formatNumber(language, value) {
-    if (language === 'mk') {
+    if (language !== 'en') {
         return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
     return new Intl.NumberFormat('en-GB').format(value);
 }
 
-// "30.11.2026" in Macedonian, "30/11/2026" in English
+// "30.11.2026" in Macedonian and Albanian, "30/11/2026" in English
 function formatDate(language, value) {
     const date = new Date(value);
-    if (language === 'mk') {
+    if (language !== 'en') {
         const pad = number => String(number).padStart(2, '0');
         return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
     }
     return date.toLocaleDateString('en-GB');
 }
 
-// The API answers in English; in Macedonian, known messages are swapped for their translation
-function translateWith(language, patterns, message) {
-    if (language !== 'mk' || !message) {
+// The API answers in English; in Macedonian and Albanian, known messages are swapped for their translation
+const API_MESSAGES = {mk: MK_API_MESSAGES, sq: SQ_API_MESSAGES};
+const VALIDATION_MESSAGES = {mk: MK_VALIDATION_MESSAGES, sq: SQ_VALIDATION_MESSAGES};
+
+function translateWith(language, messages, message) {
+    const patterns = messages[language];
+    if (!patterns || !message) {
         return message;
     }
     const match = patterns.find(([pattern]) => pattern.test(message));
@@ -106,7 +115,7 @@ export function LanguageProvider({children}) {
                 return body.errors.map(fieldError => {
                     const key = `field.${fieldError.field}`;
                     const label = fieldError.field && key in TRANSLATIONS.en ? t(key) : fieldError.field;
-                    const message = translateWith(language, MK_VALIDATION_MESSAGES, fieldError.defaultMessage);
+                    const message = translateWith(language, VALIDATION_MESSAGES, fieldError.defaultMessage);
                     return (label ? `${label}: ` : '') + message;
                 }).join('\n');
             }
@@ -115,8 +124,9 @@ export function LanguageProvider({children}) {
             }
             // Our own messages are shown (translated); Spring's (e.g. for JSON it can't read) are not
             if (status === 400) {
+                // The Macedonian list holds every message of ours (the other languages have the same patterns)
                 return body?.message && MK_API_MESSAGES.some(([pattern]) => pattern.test(body.message))
-                    ? translateWith(language, MK_API_MESSAGES, body.message)
+                    ? translateWith(language, API_MESSAGES, body.message)
                     : t('error.invalidInput');
             }
             // Spring's own answer when the role is missing, without a message of ours
@@ -124,7 +134,7 @@ export function LanguageProvider({children}) {
                 return t('error.forbidden');
             }
             if (body && body.message) {
-                return translateWith(language, MK_API_MESSAGES, body.message);
+                return translateWith(language, API_MESSAGES, body.message);
             }
             return t('error.generic', {status});
         };

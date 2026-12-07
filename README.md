@@ -2,7 +2,7 @@
 
 A car marketplace: people sign up, create a seller profile and list cars for sale.
 It is a Spring Boot 3.4 REST API (Java 21, PostgreSQL, Flyway) with a React 19 front end (Vite),
-in English and Macedonian.
+in Macedonian, English and Albanian.
 
 ## Running it on your computer
 
@@ -50,7 +50,8 @@ up, the settings and the new-password page), it is typed twice, and its rules ar
 each turns into what is still missing ("3 more characters needed", "Missing a digit") or gets a tick (see
 [Passwords](#passwords)). Changing the username or password in the settings asks for the current password. The
 page starts in Macedonian with the light theme (white and orange). A flag switch in the top bar changes the
-language to English, and a moon/sun switch next to it changes to the dark theme (black, orange and red); both
+language to English or Albanian (Albanian writes prices like Macedonian, "9.000 €" and "553.500 den.", and names
+municipalities in Albanian: Shkup, Tetovë, Manastir), and a moon/sun switch next to it changes to the dark theme (black, orange and red); both
 choices are remembered by the browser. It talks to the API below, logging in
 with HTTP Basic auth; your username and password are kept for the browser tab until you log out or close it.
 
@@ -64,7 +65,7 @@ The source is in `frontend/`:
 | `src/components/` | Shared pieces: top bar, car card, car and profile forms, language and theme switches |
 | `src/session/`, `src/api.js` | Logging in and calling the API |
 | `src/photos.js` | Shrinks photos and company logos in the browser before they are uploaded |
-| `src/i18n/` | English and Macedonian texts, and price, number and date formats |
+| `src/i18n/` | Macedonian, English and Albanian texts, and price, number and date formats |
 
 Anyone can browse and search the cars and open a car's page; listing and changing cars needs an account.
 The cars page shows the search box and the municipality filter, with the other filters behind "More filters"
@@ -102,7 +103,7 @@ Spring Boot answers each of these addresses with the web page (`WebPageControlle
 that page: its title and description, the canonical address, and link preview tags (Open Graph) with the
 car's first photo for Facebook, Viber and the like. A car's page also describes the car in
 [schema.org](https://schema.org/Car) terms, so search engines can show its price and details in their results.
-The texts are in Macedonian, the main language, unless the browser asks for English first. The page itself is in Macedonian until someone picks English with the flag switch (the choice is remembered).
+The texts are in Macedonian, the main language, unless the browser asks for English or Albanian first. The page itself is in Macedonian until someone picks another language with the flag switch (the choice is remembered).
 
 - Pages for your own account are marked `noindex`, so search engines leave them out.
 - A car or seller that doesn't exist, or whose seller is blocked, answers 404 with `noindex`, so search
@@ -198,7 +199,7 @@ one, it shows a small read-only map with a marker in the seller's contact box th
 ****** THE TEXTS ARE DRAFTS. NO LAWYER HAS CHECKED THEM. DON'T GO LIVE BEFORE THEY ARE FINAL. ******
 **************************************************************************************************
 
-The pages `/terms` and `/privacy` (in Macedonian and English), linked from the footer and from the sign-up form,
+The pages `/terms` and `/privacy` (in Macedonian, English and Albanian), linked from the footer and from the sign-up form,
 are written in `frontend/src/legalTexts.js`. Everything between six asterisks (`******`) in that file is missing or
 must be checked: the owner's real name, address and email, the legal basis for each use of data, how long data and
 logs are kept, the hosting company, the court, whether a cookie banner or a data protection officer is needed. The
@@ -319,8 +320,8 @@ Admins aren't emailed about reports: the app only emails people about their own 
 
 ## Email
 
-The app sends three emails, in Macedonian or English (whichever the page was set to when the email was asked
-for), as plain text and simple HTML:
+The app sends three emails, in Macedonian, English or Albanian (whichever the page was set to when the email was
+asked for), as plain text and simple HTML:
 
 - **Confirm your email**, when signing up. New accounts are logged in straight away and can look around and see
   their settings, but can't make a seller profile, list a car or report anyone until they open the link
