@@ -8,6 +8,7 @@ import {SellerLogo} from '../components/CompanyLogo.jsx';
 import {LoadError, Loading} from '../components/PageParts.jsx';
 import ShareButtons from '../components/ShareButtons.jsx';
 import ReportButton from '../components/ReportButton.jsx';
+import Price from '../components/Price.jsx';
 import {paintFor} from '../constants.js';
 import {useLoad, useTitle} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
@@ -79,7 +80,7 @@ function Spec({label, value}) {
 // One car's own page, with all its photos and details. Anyone can open it, and the link can be shared.
 export default function CarDetailsPage() {
     const id = idFromKey(useParams().key);
-    const {t, colorName, formatPrice, formatNumber, formatDate, municipalityName, cityName} = useLanguage();
+    const {t, colorName, formatNumber, formatDate, municipalityName, cityName} = useLanguage();
     const {api, session} = useSession();
 
     const {data, error} = useLoad(async () => {
@@ -116,7 +117,7 @@ export default function CarDetailsPage() {
                         <p className="eyebrow">{car.brand}</p>
                         <h1 className="page-title">{car.model}</h1>
                     </div>
-                    <div className="price details-price">{formatPrice(car.price, car.currency)}</div>
+                    <Price className="details-price" price={car.price} currency={car.currency}/>
                     {car.municipality && (
                         <p className="details-location"><PinIcon/>{municipalityName(car.municipality)}</p>
                     )}

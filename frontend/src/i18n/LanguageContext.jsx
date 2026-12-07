@@ -1,5 +1,6 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
 import {ApiError, isBlockedError, setRequestLanguage} from '../api.js';
+import {MKD_PER_EUR} from '../constants.js';
 import {cityName, cityOptions, municipalityName, municipalityOptions} from '../municipalities.js';
 import {COLOR_NAMES, MK_API_MESSAGES, MK_VALIDATION_MESSAGES, TRANSLATIONS} from './translations.js';
 
@@ -33,6 +34,13 @@ function formatPrice(language, price, currency = 'EUR') {
     return new Intl.NumberFormat('en-GB', {
         style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits,
     }).format(amount);
+}
+
+// About the same price in the other currency, in whole euros or denars: "≈ 553.500 ден." for 9.000 €
+function formatConvertedPrice(language, price, currency = 'EUR') {
+    const toDenars = currency !== 'MKD';
+    const amount = Math.round(toDenars ? Number(price) * MKD_PER_EUR : Number(price) / MKD_PER_EUR);
+    return `≈ ${formatPrice(language, amount, toDenars ? 'MKD' : 'EUR')}`;
 }
 
 // "125,000" in English, "125.000" in Macedonian
@@ -162,6 +170,7 @@ export function LanguageProvider({children}) {
             validationMessage,
             colorName: color => COLOR_NAMES[language]?.[color] ?? color,
             formatPrice: (price, currency) => formatPrice(language, price, currency),
+            formatConvertedPrice: (price, currency) => formatConvertedPrice(language, price, currency),
             formatNumber: number => formatNumber(language, number),
             municipalityName: code => municipalityName(code, language),
             municipalityOptions: () => municipalityOptions(language),

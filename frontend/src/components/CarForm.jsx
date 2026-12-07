@@ -6,6 +6,7 @@ import CarArt from './CarArt.jsx';
 import Dropdown from './Dropdown.jsx';
 import Field, {RequiredLegend} from './Field.jsx';
 import {Form, SubmitButton} from './Form.jsx';
+import Price from './Price.jsx';
 
 let nextPhotoKey = 0;
 
@@ -27,7 +28,7 @@ function PhotoTile({src, cover, coverLabel, removeLabel, onRemove}) {
 // Photo changes are kept here and handed to onSubmit together with the car's fields, so that nothing is
 // saved until the form is saved, and Cancel really cancels. Every car needs at least one photo.
 export default function CarForm({car, onSubmit, onCancel}) {
-    const {t, colorName, formatPrice, municipalityOptions} = useLanguage();
+    const {t, colorName, municipalityOptions} = useLanguage();
     const [preview, setPreview] = useState({
         brand: car?.brand ?? '',
         model: car?.model ?? '',
@@ -53,7 +54,6 @@ export default function CarForm({car, onSubmit, onCancel}) {
     const photoCount = keptPhotoIds.length + newPhotos.length;
     const coverSrc = keptPhotoIds.length ? savedPhotos.get(keptPhotoIds[0])?.url : newPhotos[0]?.url;
     const name = [preview.year, preview.brand, preview.model].filter(Boolean).join(' ');
-    const price = Number(preview.price) > 0 ? formatPrice(preview.price, preview.currency) : '';
 
     async function addPhotos(event) {
         const files = [...event.target.files];
@@ -123,7 +123,7 @@ export default function CarForm({car, onSubmit, onCancel}) {
                 {coverSrc ? <img className="preview-photo" src={coverSrc} alt=""/> : <CarArt color={preview.color || undefined}/>}
                 <div className="car-preview-text">
                     <strong>{name || t('carForm.yourCar')}</strong>
-                    {price && <span className="price">{price}</span>}
+                    {Number(preview.price) > 0 && <Price price={preview.price} currency={preview.currency}/>}
                 </div>
             </div>
 

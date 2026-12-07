@@ -3,6 +3,7 @@ import {Link, Navigate, NavLink, useParams, useSearchParams} from 'react-router-
 import CarArt from '../components/CarArt.jsx';
 import Pagination, {usePageParam, useStayWithinPages} from '../components/Pagination.jsx';
 import {LoadError, Loading, PageHeader} from '../components/PageParts.jsx';
+import Price from '../components/Price.jsx';
 import {useToast} from '../components/Toast.jsx';
 import {ADMIN_CHANGED} from '../constants.js';
 import {useDebouncedParam, useLoad, useTitle, withParam} from '../hooks.js';
@@ -164,7 +165,7 @@ function PhotosToggle({count, open, onToggle}) {
 // Every listing, blocked sellers' ones too, newest first, each with its photos to look through, switches for
 // an orange card and for sponsoring it, and a button to delete it
 function ListingsTab({onChange}) {
-    const {t, formatPrice, formatDate, formatNumber} = useLanguage();
+    const {t, formatDate, formatNumber} = useLanguage();
     const {api} = useSession();
     const toast = useToast();
     const listTop = useRef(null);
@@ -225,7 +226,7 @@ function ListingsTab({onChange}) {
                                         {car.highlighted && <span className="badge">{t('admin.highlightedBadge')}</span>}
                                         {car.sponsored && <span className="badge">{t('admin.sponsoredBadge')}</span>}
                                     </span>
-                                    <span className="price admin-price">{formatPrice(car.price, car.currency)}</span>
+                                    <Price className="admin-price" price={car.price} currency={car.currency}/>
                                     <span className="admin-row-meta">
                                         <Link className="seller-link" to={sellerPath(car.customerId, car.sellerSlug)}>{car.sellerName}</Link>
                                         {' · '}
