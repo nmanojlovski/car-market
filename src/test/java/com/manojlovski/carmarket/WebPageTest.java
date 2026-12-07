@@ -65,7 +65,7 @@ class WebPageTest extends IntegrationTest {
                 .contains("<link rel=\"canonical\" href=\"http://localhost:")
                 .contains(path + "\">")
                 .contains("<meta property=\"og:image\" content=\"http://localhost:")
-                .contains("/api/photos/" + car.getPhotoIds().getFirst() + "\">")
+                .contains(car.getPhotos().getFirst().url() + "\">")
                 .contains("\"@type\":\"Car\"").contains("\"priceCurrency\":\"EUR\"").contains("\"price\":\"10500\"")
                 .doesNotContain("noindex");
 

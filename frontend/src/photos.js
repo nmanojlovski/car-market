@@ -5,15 +5,8 @@ const JPEG_QUALITY = 0.85;
 
 export const MAX_PHOTOS = 10;
 
-export function photoUrl(photoId) {
-    return `/api/photos/${photoId}`;
-}
-
-// The small version (at most 640 pixels, about 30-60 KB) for car lists and strips of little pictures. The
-// server answers with the photo itself when it is small already.
-export function thumbUrl(photoId) {
-    return `/api/photos/${photoId}/thumbnail`;
-}
+// Where photos are loaded from comes with each car: car.photos[i].url, and .thumbnailUrl for the small version
+// (at most 640 pixels, about 30-60 KB) shown in car lists, or the photo itself when it is small already.
 
 // A company logo is drawn at most 400 pixels on its longest side, which is still sharp at the 76 pixels the
 // seller's page shows it at. It is saved as WebP, which keeps see-through backgrounds see-through; a browser

@@ -3,7 +3,6 @@ import {paintFor} from '../constants.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
 import {carPath, sellerPath} from '../paths.js';
 import {useSession} from '../session/SessionContext.jsx';
-import {thumbUrl} from '../photos.js';
 import CarArt from './CarArt.jsx';
 import {SellerLogo} from './CompanyLogo.jsx';
 import HeartButton from './HeartButton.jsx';
@@ -35,7 +34,7 @@ export default function CarCard({car, seller, actions, onFavoriteChange}) {
     const {session} = useSession();
     const {t, colorName, formatPrice, formatNumber, municipalityName, cityName} = useLanguage();
     const paint = paintFor(car.color);
-    const photos = car.photoIds ?? [];
+    const photos = car.photos ?? [];
     const link = carPath(car);
 
     return (
@@ -44,7 +43,7 @@ export default function CarCard({car, seller, actions, onFavoriteChange}) {
                 <span className="year-tag">{car.year}</span>
                 {car.sponsored && <span className="sponsored-tag">{t('card.sponsored')}</span>}
                 {photos.length
-                    ? <img className="car-photo" src={thumbUrl(photos[0])} alt="" loading="lazy"/>
+                    ? <img className="car-photo" src={photos[0].thumbnailUrl} alt="" loading="lazy"/>
                     : <CarArt color={car.color}/>}
                 {photos.length > 1 && (
                     <span className="photo-count" title={t('card.photos', {count: photos.length})}>

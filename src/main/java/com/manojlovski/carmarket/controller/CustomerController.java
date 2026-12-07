@@ -12,7 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.time.Duration;
+import java.net.URI;
 import java.util.List;
 
 @RequiredArgsConstructor
@@ -54,16 +54,14 @@ public class CustomerController {
         return customerService.deleteLogo(id);
     }
 
-    // Public, like the seller's page. The page asks for it with ?v= and the time it last changed (the logoUrl
-    // in responses), so that address may be cached for good; any other address is checked again each time.
+    // Logos are loaded from where they are kept (logoUrl in responses), not from here. This address was used
+    // before that and is kept for links to it: it sends the browser on to the current logo, so it isn't cached.
     @GetMapping("/{id}/logo")
-    public ResponseEntity<byte[]> getLogo(@PathVariable String id, @RequestParam(required = false) Long v) {
-        CustomerService.Logo logo = customerService.getLogo(id);
-        boolean versioned = v != null && logo.url().endsWith("?v=" + v);
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(logo.contentType()))
-                .cacheControl(versioned ? CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable() : CacheControl.noCache())
-                .body(logo.data());
+    public ResponseEntity<Void> getLogo(@PathVariable String id) {
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create(customerService.logoUrl(id)))
+                .cacheControl(CacheControl.noCache())
+                .build();
     }
 
     @GetMapping

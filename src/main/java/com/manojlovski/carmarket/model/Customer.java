@@ -9,7 +9,6 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import java.time.Instant;
 import java.util.List;
 
 @EqualsAndHashCode(callSuper = true)
@@ -36,9 +35,10 @@ public class Customer extends BaseModel {
     @Enumerated(value = EnumType.STRING)
     private SellerType sellerType;
 
-    // When the company's logo (CustomerLogo) last changed, or null without one
-    @Column(name = "logo_updated_at")
-    private Instant logoUpdatedAt;
+    // Where the company's logo is kept (see ImageFiles.logoKey), or null without one. Each new logo gets a key of
+    // its own, so browsers may keep each one cached for good.
+    @Column(name = "logo_key")
+    private String logoKey;
 
     // Left out of toString/equals/hashCode: each Car points back here, so including it recurses forever.
     // Loaded only when used: otherwise every login and every car search would load all of a seller's cars.
