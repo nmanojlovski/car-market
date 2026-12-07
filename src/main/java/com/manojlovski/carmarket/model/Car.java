@@ -11,6 +11,7 @@ import lombok.EqualsAndHashCode;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 @EqualsAndHashCode(callSuper = true)
 @EntityListeners(AuditingEntityListener.class)
@@ -69,12 +70,21 @@ public class Car extends BaseModel {
     @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
 
-    // Only admins set these two (PUT /api/admin/cars/{id}/promotion); the seller's own changes keep them.
+    // The seller turns these on for 30 days at a time (POST /api/cars/{id}/promotions), and admins on or off for
+    // good (PUT /api/admin/cars/{id}/promotion); the seller's other changes keep them. See PromotionServiceImpl.
     // Highlighted: the card is orange.
     @Column(nullable = false)
     private boolean highlighted;
 
-    // Sponsored: moved up in the public search (CarSearchRepository) and marked as sponsored on its card
+    // Sponsored, shown as "Priority": on the home page and in the first of every ten places in the public search
+    // (PriorityPlacement), marked on its card
     @Column(nullable = false)
     private boolean sponsored;
+
+    // When each ends (PromotionServiceImpl turns it off then); null while it is off, or on for good
+    @Column(name = "highlighted_until")
+    private Instant highlightedUntil;
+
+    @Column(name = "sponsored_until")
+    private Instant sponsoredUntil;
 }

@@ -1,3 +1,5 @@
+import {PRIORITY_SEED} from './prioritySeed.js';
+
 // The 80 municipalities of Macedonia: [code used by the API, Macedonian name, English name, Albanian name].
 // Listed in Macedonian alphabetical order (А Б В Г Д Ѓ Е Ж З Ѕ И Ј К Л Љ М Н Њ О П Р С Т Ќ У Ф Х Ц Ч Џ Ш).
 export const MUNICIPALITIES = [
@@ -125,9 +127,11 @@ export function cityOptions(language) {
     return inOrder(CITIES, language);
 }
 
-// The search parameters the API should get: "City of Skopje" becomes its ten municipalities
+// The search parameters the API should get: "City of Skopje" becomes its ten municipalities, and the tab's seed
+// for the order of the priority listings is added
 export function apiSearchParams(searchParams) {
     const params = new URLSearchParams(searchParams);
+    params.set('seed', PRIORITY_SEED);
     if (params.get('municipality') === SKOPJE_CITY_FILTER) {
         params.delete('municipality');
         SKOPJE_CITY.forEach(code => params.append('municipality', code));

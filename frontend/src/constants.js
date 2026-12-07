@@ -26,6 +26,9 @@ export const CURRENCIES = [['EUR', 'EUR (€)'], ['MKD', 'MKD (ден.)']];
 // Denars for one euro: the same fixed rate the backend uses to compare prices (Currency.java)
 export const MKD_PER_EUR = 61.5;
 
+// How long the orange card and the priority listing last once a seller turns them on (PromotionServiceImpl)
+export const PROMOTION_DAYS = 30;
+
 const NEWEST_YEAR = new Date().getFullYear() + 1;
 export const YEARS = Array.from({length: NEWEST_YEAR - 1950 + 1}, (_, index) => NEWEST_YEAR - index);
 

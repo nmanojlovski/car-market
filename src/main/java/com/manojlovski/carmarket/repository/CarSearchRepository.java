@@ -22,27 +22,36 @@ import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 // Finds cars matching the filters of GET /api/cars, one page at a time. Every filter is optional; they are
-// combined with AND. The public search also moves sponsored cars up (SponsoredPlacement).
+// combined with AND. The public search also gives priority (sponsored) cars every tenth place (PriorityPlacement).
 @Repository
 @RequiredArgsConstructor
 public class CarSearchRepository {
 
-    private final EntityManager entityManager;
+    // Without a seed from the visitor, the priority cars' order changes every 10 minutes
+    private static final long SEED_MINUTES = 10;
 
-    // The cars on one page, and how many cars match in all
+    private final EntityManager entityManager;
+    private final Clock clock;
+
+    // The cars on one page, and how many cars there are in all
     public record Result(List<Car> cars, long total) {
     }
 
     // Who the search is for. The public search leaves out the cars of blocked sellers, unless an admin is
-    // looking, and moves sponsored cars up. The admin list shows every car in the chosen order, and its search
+    // looking, and places priority cars. The admin list shows every car in the chosen order, and its search
     // text also matches the seller's name.
-    public record Options(boolean includeBlockedSellers, boolean matchSellerName, boolean placeSponsored) {
+    public record Options(boolean includeBlockedSellers, boolean matchSellerName, boolean placePriority) {
 
         public static Options publicSearch(boolean viewerIsAdmin) {
             return new Options(viewerIsAdmin, false, true);
@@ -53,55 +62,116 @@ public class CarSearchRepository {
         }
     }
 
-    // Narrows a query further: only sponsored cars, or leaving out some cars
-    private record Narrowing(boolean sponsoredOnly, Collection<String> excludedIds) {
-
-        static final Narrowing NONE = new Narrowing(false, List.of());
-    }
-
     public Result search(CarSearchRequest search, Options options) {
-        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         int size = search.pageSize();
         long offset = (long) search.getPage() * size;
+        if (search.isPriority()) {
+            return priorityOnly(search, options, offset, size);
+        }
 
-        // First count the matches, with the same filters. A page past the end then needs no second query.
+        long total = count(search, options);
+        // Not on one seller's own page, where all the cars are theirs anyway
+        if (!options.placePriority() || StringUtils.hasText(search.getSellerId())) {
+            return new Result(offset >= total ? List.of() : fetch(search, options, List.of(), offset, size), total);
+        }
+
+        // The priority cars that match, then the others, each in the seed's order
+        long seed = seed(search);
+        List<String> matching = PriorityPlacement.shuffled(priorityIds(search, options), seed);
+        List<String> others = new ArrayList<>(priorityIds(new CarSearchRequest(), options));
+        others.removeAll(matching);
+        List<String> queue = new ArrayList<>(matching);
+        queue.addAll(PriorityPlacement.shuffled(others, seed));
+
+        int placed = PriorityPlacement.placed(total, matching.size(), others.size());
+        long length = PriorityPlacement.length(total, matching.size(), placed);
+        if (offset >= length) {
+            return new Result(List.of(), length);
+        }
+        List<String> placedMatching = matching.subList(0, Math.min(placed, matching.size()));
+
+        // This page's places: priority cars by id, and one run of the other matching cars in the chosen order
+        long end = Math.min(offset + size, length);
+        List<PriorityPlacement.Spot> spots = new ArrayList<>();
+        long firstRegular = -1;
+        int regularCount = 0;
+        for (long place = offset; place < end; place++) {
+            PriorityPlacement.Spot spot = PriorityPlacement.at(place, placed);
+            spots.add(spot);
+            if (!spot.priority()) {
+                firstRegular = firstRegular < 0 ? spot.index() : firstRegular;
+                regularCount++;
+            }
+        }
+        List<String> priorityOnPage = spots.stream().filter(PriorityPlacement.Spot::priority)
+                .map(spot -> queue.get((int) spot.index())).toList();
+        Map<String, Car> priorityCars = byIds(priorityOnPage);
+        Iterator<Car> regular = (regularCount == 0 ? List.<Car>of()
+                : fetch(search, options, placedMatching, firstRegular, regularCount)).iterator();
+        List<Car> cars = new ArrayList<>();
+        for (PriorityPlacement.Spot spot : spots) {
+            if (spot.priority()) {
+                cars.add(priorityCars.get(queue.get((int) spot.index())));
+            } else if (regular.hasNext()) {
+                cars.add(regular.next());
+            }
+        }
+        return new Result(cars, length);
+    }
+
+    // Only the priority cars that match, in the seed's order (the home page)
+    private Result priorityOnly(CarSearchRequest search, Options options, long offset, int size) {
+        List<String> ids = PriorityPlacement.shuffled(priorityIds(search, options), seed(search));
+        if (offset >= ids.size()) {
+            return new Result(List.of(), ids.size());
+        }
+        List<String> page = ids.subList((int) offset, (int) Math.min(offset + size, ids.size()));
+        Map<String, Car> cars = byIds(page);
+        return new Result(page.stream().map(cars::get).toList(), ids.size());
+    }
+
+    private long seed(CarSearchRequest search) {
+        return search.getSeed() != null ? search.getSeed()
+                : clock.instant().getEpochSecond() / (SEED_MINUTES * 60);
+    }
+
+    private long count(CarSearchRequest search, Options options) {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<Long> countQuery = cb.createQuery(Long.class);
         Root<Car> counted = countQuery.from(Car.class);
         countQuery.select(cb.count(counted))
                 .where(filters(cb, countQuery, counted, counted.join("customer"), priceInEur(cb, counted), search, options));
-        long total = entityManager.createQuery(countQuery).getSingleResult();
-        if (offset >= total) {
-            return new Result(List.of(), total);
-        }
-        // Not on one seller's own page, where all the cars are theirs anyway
-        if (!options.placeSponsored() || StringUtils.hasText(search.getSellerId())) {
-            return new Result(fetch(search, options, Narrowing.NONE, offset, size), total);
-        }
-
-        List<Car> sponsored = fetch(search, options, new Narrowing(true, List.of()), 0, SponsoredPlacement.HEAD);
-        if (sponsored.isEmpty()) {
-            return new Result(fetch(search, options, Narrowing.NONE, offset, size), total);
-        }
-        List<Car> inOrder = fetch(search, options, Narrowing.NONE, 0,
-                SponsoredPlacement.HEAD + SponsoredPlacement.PLACES.size());
-        SponsoredPlacement.Head<Car> head = SponsoredPlacement.head(inOrder, sponsored, Car::getId, Car::isSponsored);
-
-        // The part of this page within the first places, then the rest from the order without the moved-up cars
-        List<Car> cars = new ArrayList<>();
-        long end = offset + size;
-        for (long place = offset; place < Math.min(end, head.cars().size()); place++) {
-            cars.add(head.cars().get((int) place));
-        }
-        if (end > SponsoredPlacement.HEAD && head.cars().size() == SponsoredPlacement.HEAD) {
-            long from = Math.max(offset, SponsoredPlacement.HEAD);
-            cars.addAll(fetch(search, options, new Narrowing(false, head.movedUp()),
-                    head.fromOrder() + from - SponsoredPlacement.HEAD, (int) (end - from)));
-        }
-        return new Result(cars, total);
+        return entityManager.createQuery(countQuery).getSingleResult();
     }
 
-    // The matching cars from this many into the chosen order, at most limit of them
-    private List<Car> fetch(CarSearchRequest search, Options options, Narrowing narrowing, long offset, int limit) {
+    // The ids of every priority car matching the filters (a few per hundred cars, so all of them)
+    private List<String> priorityIds(CarSearchRequest search, Options options) {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<String> query = cb.createQuery(String.class);
+        Root<Car> car = query.from(Car.class);
+        List<Predicate> where = new ArrayList<>(List.of(
+                filters(cb, query, car, car.join("customer"), priceInEur(cb, car), search, options)));
+        where.add(cb.isTrue(car.get("sponsored")));
+        query.select(car.get("id")).where(where.toArray(Predicate[]::new));
+        return entityManager.createQuery(query).getResultList();
+    }
+
+    // These cars with their sellers, by id
+    private Map<String, Car> byIds(List<String> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Car> query = cb.createQuery(Car.class);
+        Root<Car> car = query.from(Car.class);
+        car.fetch("customer");
+        query.select(car).where(car.get("id").in(ids));
+        return entityManager.createQuery(query).getResultList().stream()
+                .collect(Collectors.toMap(Car::getId, Function.identity()));
+    }
+
+    // The matching cars from this many into the chosen order, leaving out some, at most limit of them
+    private List<Car> fetch(CarSearchRequest search, Options options, Collection<String> excluded, long offset, int limit) {
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<Car> query = cb.createQuery(Car.class);
         Root<Car> car = query.from(Car.class);
@@ -110,11 +180,8 @@ public class CarSearchRepository {
         Join<Car, Customer> seller = (Join<Car, Customer>) car.<Car, Customer>fetch("customer");
         Expression<BigDecimal> priceInEur = priceInEur(cb, car);
         List<Predicate> where = new ArrayList<>(List.of(filters(cb, query, car, seller, priceInEur, search, options)));
-        if (narrowing.sponsoredOnly()) {
-            where.add(cb.isTrue(car.get("sponsored")));
-        }
-        if (!narrowing.excludedIds().isEmpty()) {
-            where.add(cb.not(car.get("id").in(narrowing.excludedIds())));
+        if (!excluded.isEmpty()) {
+            where.add(cb.not(car.get("id").in(excluded)));
         }
         query.select(car)
                 .where(where.toArray(Predicate[]::new))

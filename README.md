@@ -268,7 +268,7 @@ accounts, sellers, listings, blocked accounts and open reports, and three lists 
 
 - **Listings:** every car, blocked sellers' ones too, with a button to delete it with its photos,
   **Photos (N)**, which shows its photos with an × on each to delete one an admin finds inappropriate, and the
-  switches **Orange card** and **Sponsored** (see [Highlighted and sponsored listings](#highlighted-and-sponsored-listings)).
+  switches **Orange card** and **Priority** (see [Highlighted and sponsored listings](#highlighted-and-sponsored-listings)).
 - **Users:** every account, with buttons to block or unblock it. Admin accounts can't be blocked, so they
   have no buttons.
 - **Reports:** see [Reports](#reports) below.
@@ -280,19 +280,43 @@ username, for example `admin nikola blocked account ab12... (marko)`.
 
 ### Highlighted and sponsored listings
 
-Admins can give any listing either or both of these, and take them away again; the seller's own changes keep them:
+Sellers can turn these on for their own listings, 30 days at a time (see [Promoting a listing](#promoting-a-listing)),
+and admins can give any listing either or both of them for good, and take them away again; the seller's own changes
+keep them:
 
 - **Orange card** (`highlighted`): the listing's card is tinted a strong orange, with a thick orange border
   and an orange glow, wherever cards are shown, so it stands out from the rest. Pointing at any other card only
   makes it a little bigger.
-- **Sponsored** (`sponsored`): the card says **Sponsored** at the photo's bottom left (the heart for favorites
-  has the top right), and the listing is moved up in every search it matches (the home page's latest cars
-  included). Whatever the sort
-  order, as long as enough sponsored listings match the filters, the first 3 results are sponsored, at least 5
-  of the first 10 and at least 7 of the first 20: they take places 1, 2, 3, 6, 9, 14 and 18, unless sponsored
-  listings already got that far in the chosen order. The other listings keep their order, and so do sponsored
-  listings past those 7, which are taken in the chosen order. A seller's own page and the admin list are not
-  reordered. The placing is in `SponsoredPlacement.java`.
+- **Priority** (`sponsored` in the API): the card says **Priority** at the photo's bottom left (the heart for
+  favorites has the top right), and the listing is shown:
+  - **On the home page**, which shows only priority listings (up to 6; the section is left out while there are
+    none), from `GET /api/cars?priority=true`.
+  - **In searches, in the first of every ten places** (1st, 11th, 21st...), whatever the sort order. Those that
+    match the search come first; once they run out, priority listings that **don't** match take those places,
+    and each adds one result at the end. A search with no results shows none. Every other place holds the
+    matching listings in the chosen order, without the priority ones already placed; priority listings that
+    match but find no place keep their normal place in the order.
+  - **In a random order** among themselves, so none is always ahead of the others. The order comes from a seed:
+    the web page sends one of its own per browser tab (`seed`), so it stays the same while a visitor pages
+    through; without a seed it changes every 10 minutes.
+
+  A seller's own page and the admin list are not reordered. The placing is in `PriorityPlacement.java`.
+
+### Promoting a listing
+
+When listing a car, and later from **My listings** (**Promote** on the card) or the car's own page (**Promote this
+listing**), the seller can turn on either or both of the services above: the **orange card** and the **priority
+listing**. The listing form shows each with a small drawing of what it does, what the
+seller gets, and, once it is on, until when.
+
+- Each lasts 30 days (`PromotionServiceImpl.LASTS`). Turning it on again while it is on adds 30 days to its end.
+  Every 10 minutes the ones whose end has passed are turned off.
+- `POST /api/cars/{id}/promotions` with `{"highlighted": true, "sponsored": false}` (at least one true), for the
+  seller's own car only; it answers the car, with `highlightedUntil` and `sponsoredUntil`.
+- **Free for now**, and marked so in the form. Paying comes later, in `PromotionServiceImpl.promote`: the services
+  are to be turned on once the payment has gone through.
+- What an admin turns on is on for good (no end), and a seller turning it on again doesn't change that; an admin
+  turning it off also ends what the seller turned on.
 
 ### Making the first admin
 
@@ -607,6 +631,7 @@ Basic auth with your username or email and your password, or the web page's logi
 | POST | `/api/cars` | users with a seller profile | List a car with its photos: multipart form data with the car's fields (below) as JSON in a part named `car`, and one part named `files` per photo (at least one) |
 | PUT | `/api/cars/{id}` | the car's seller | Change your listing: either the fields as JSON (photos stay as they are), or multipart form data like `POST`, with a `removePhotoIds` part for each photo to remove and `files` for new ones |
 | DELETE | `/api/cars/{id}` | the car's seller | Delete your listing and its photos |
+| POST | `/api/cars/{id}/promotions` | the car's seller | Turn on the orange card and/or the priority listing for 30 days: `{"highlighted": true, "sponsored": true}` (see [Promoting a listing](#promoting-a-listing)). Answers the car |
 | POST | `/api/cars/{id}/photos` | the car's seller | Add photos: multipart form data, one part named `files` per photo |
 | DELETE | `/api/cars/{id}/photos/{photoId}` | the car's seller | Remove a photo (not the car's last one) |
 | GET | `/api/photos/{photoId}` | anyone | Sends the browser on (301) to the photo's file; `/api/photos/{photoId}/thumbnail` to its thumbnail's (see [Photos and logos](#photos-and-logos)) |
@@ -618,7 +643,8 @@ Basic auth with your username or email and your password, or the web page's logi
 and `description` are optional. Responses also include
 `photos` (`id`, `url` and `thumbnailUrl` of each, see [Photos and logos](#photos-and-logos)) and their `photoIds`,
 in display order (the first is the cover photo), the seller's `customerId`, `sellerName`,
-`sellerType`, `sellerSlug` and `sellerLogoUrl` (see [Company logos](#company-logos)), `highlighted` and `sponsored` (set by admins, see
+`sellerType`, `sellerSlug` and `sellerLogoUrl` (see [Company logos](#company-logos)), `highlighted` and `sponsored` with
+`highlightedUntil` and `sponsoredUntil` (when each ends; empty while off or on for good, see
 [Highlighted and sponsored listings](#highlighted-and-sponsored-listings)), and `slug`: the words in the car page's address (see
 [Addresses and search engines](#addresses-and-search-engines)). A seller profile comes with its `slug` and
 `logoUrl` too.
@@ -638,7 +664,9 @@ rejected, nothing is saved.
 | `minPrice`, `maxPrice`, `priceCurrency` | Price range in `EUR` (the default) or `MKD`. Cars priced in the other currency are converted at 61.5 MKD per euro |
 | `minYear`, `maxYear`, `maxMileage` | Year range and highest mileage |
 | `sellerId` | Only this seller's cars |
-| `sort` | `newest` (the default), `price-asc`, `price-desc`, `year-desc` or `mileage-asc`. Cars that tie are ordered newest first, then by id, so the order never changes between pages. Sponsored cars are moved up whatever the order (see [Highlighted and sponsored listings](#highlighted-and-sponsored-listings)) |
+| `sort` | `newest` (the default), `price-asc`, `price-desc`, `year-desc` or `mileage-asc`. Cars that tie are ordered newest first, then by id, so the order never changes between pages. Priority cars take the first of every ten places whatever the order (see [Highlighted and sponsored listings](#highlighted-and-sponsored-listings)) |
+| `priority` | `true`: only the priority cars matching the other filters, in a random order (the home page) |
+| `seed` | A number that sets the random order of the priority cars, so it stays the same from page to page; without it the order changes every 10 minutes |
 | `page` | Which page, counting from 0 (the default) |
 | `size` | Cars per page: 20 by default, at most 50 (larger values are cut to 50) |
 

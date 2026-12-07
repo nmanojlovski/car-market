@@ -2,9 +2,11 @@ package com.manojlovski.carmarket.controller;
 
 import com.manojlovski.carmarket.dto.request.CarRequest;
 import com.manojlovski.carmarket.dto.request.CarSearchRequest;
+import com.manojlovski.carmarket.dto.request.SellerPromotionRequest;
 import com.manojlovski.carmarket.dto.response.CarResponse;
 import com.manojlovski.carmarket.dto.response.PageResponse;
 import com.manojlovski.carmarket.service.CarService;
+import com.manojlovski.carmarket.service.PromotionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,6 +23,7 @@ import java.util.List;
 public class CarController {
 
     private final CarService carService;
+    private final PromotionService promotionService;
 
     // One page of the cars matching the filters given as query parameters, 20 per page unless asked for
     // (see CarSearchRequest). A page past the end has no cars rather than being an error.
@@ -61,5 +64,12 @@ public class CarController {
                                           @RequestParam(value = "removePhotoIds", required = false) List<String> removePhotoIds,
                                           @RequestPart(value = "files", required = false) List<MultipartFile> files) {
         return carService.updateCar(id, carRequest, removePhotoIds, files);
+    }
+
+    // The seller turns on the orange card and/or the sponsored placing for 30 days (see the README's "Promoting a
+    // listing"). Free for now. Returns the car.
+    @PostMapping(path = "/{id}/promotions", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public CarResponse promoteCar(@PathVariable String id, @RequestBody SellerPromotionRequest request) {
+        return promotionService.promote(id, request);
     }
 }

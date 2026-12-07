@@ -30,7 +30,8 @@ function CameraIcon() {
 
 // One car in a list: its cover photo (or a drawing in its color), price and main details.
 // The photo and the name link to the car's own page, the seller's name to the seller's page.
-// Admins can make a card orange (highlighted) and mark it sponsored (a tag at the photo's bottom left).
+// A card can be orange (highlighted) and marked priority (sponsored: a tag at the photo's bottom left), turned
+// on by its seller for 30 days or by an admin.
 export default function CarCard({car, seller, actions, onFavoriteChange}) {
     const {session} = useSession();
     const {t, colorName, formatNumber, municipalityName, cityName} = useLanguage();
