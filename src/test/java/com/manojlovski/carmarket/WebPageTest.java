@@ -75,6 +75,12 @@ class WebPageTest extends IntegrationTest {
                 .contains("<title>2019 Škoda Octavia Combi · 10.500 € · Car Market</title>")
                 .contains("2019 · 120.000 км · Дизел · Рачен · 150 КС");
 
+        // And in Albanian
+        String albanian = html(path, "sq-MK,sq;q=0.9,mk;q=0.8").getBody();
+        assertThat(albanian).contains("<html lang=\"sq\"")
+                .contains("<title>2019 Škoda Octavia Combi · 10.500 € · Car Market</title>")
+                .contains("2019 · 120.000 km · Naftë · Manual · 150 KF");
+
         // An address with no words, or old ones, moves to the current address, keeping the query
         ResponseEntity<String> bare = html("/cars/" + carId + "?from=old", null);
         assertThat(bare.getStatusCode()).isEqualTo(HttpStatus.MOVED_PERMANENTLY);

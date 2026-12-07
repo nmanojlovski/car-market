@@ -17,7 +17,7 @@ export function isBlockedError(error) {
     return error instanceof ApiError && error.status === 401 && error.body?.message === BLOCKED_MESSAGE;
 }
 
-// The language chosen on the page ('en' or 'mk'), sent with every request, so that emails the server sends
+// The language chosen on the page ('en', 'mk' or 'sq'), sent with every request, so that emails the server sends
 // because of it (confirming the email, a new password) are in the same language. Set by LanguageProvider.
 let requestLanguage = 'en';
 

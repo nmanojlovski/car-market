@@ -411,6 +411,19 @@ class EmailApiTest extends IntegrationTest {
         assertThat(email).contains("Здраво " + username).contains("во рок од 2 часа од регистрацијата");
     }
 
+    @Test
+    void emailsAreInAlbanianWhenTheRequestAsksForIt(CapturedOutput output) {
+        String username = "sq-" + UUID.randomUUID().toString().substring(0, 8);
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.ACCEPT_LANGUAGE, "sq");
+        assertThat(rest.postForEntity("/api/accounts",
+                new HttpEntity<>(accountBody(username, username + "@example.com"), headers), String.class)
+                .getStatusCode()).isEqualTo(CREATED);
+
+        String email = awaitEmail(output, username + "@example.com", "Konfirmo email-in për Car Market", 1);
+        assertThat(email).contains("Përshëndetje " + username).contains("brenda 2 orëve nga regjistrimi");
+    }
+
     // ---------- Helpers ----------
 
     private static String emailOf(User user) {
