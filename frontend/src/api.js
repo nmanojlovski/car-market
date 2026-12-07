@@ -1,4 +1,5 @@
-// Talking to the Spring Boot API. It uses HTTP Basic auth: every request carries the username and password.
+// Talking to the Spring Boot API. Once logged in, the browser sends the login cookie with every request by itself
+// (see SessionContext.jsx); the page never sees it, nor keeps the password.
 
 export class ApiError extends Error {
     constructor(status, body) {
@@ -24,24 +25,16 @@ export function setRequestLanguage(language) {
     requestLanguage = language;
 }
 
-function basicAuth({username, password}) {
-    const bytes = new TextEncoder().encode(`${username}:${password}`);
-    return 'Basic ' + btoa(String.fromCharCode(...bytes));
-}
-
-// One request to the backend. credentials is {username, password}, or null to send no login at all.
-// body is sent as JSON, except FormData (file uploads), which the browser encodes itself. extraHeaders are
-// added as they are (e.g. the "are you human" answer, see HumanCheck.jsx).
-export async function request(method, path, body, credentials, extraHeaders = {}) {
-    // X-Requested-With makes Spring Security answer a failed login with a plain 401
-    // instead of a WWW-Authenticate challenge, which would pop up the browser's own login box
+// One request to the backend. body is sent as JSON, except FormData (file uploads), which the browser encodes
+// itself. extraHeaders are added as they are (e.g. the "are you human" answer, see HumanCheck.jsx).
+export async function request(method, path, body, extraHeaders = {}) {
+    // X-Requested-With makes Spring Security answer a failed login with a plain 401 instead of a WWW-Authenticate
+    // challenge, which would pop up the browser's own login box. It also tells the server the request comes from
+    // this page, which it requires before a login cookie may change anything (see LoginTokenFilter).
     const headers = {
         'Accept': 'application/json', 'Accept-Language': requestLanguage, 'X-Requested-With': 'XMLHttpRequest',
         ...extraHeaders,
     };
-    if (credentials) {
-        headers.Authorization = basicAuth(credentials);
-    }
     const isUpload = body instanceof FormData;
     if (body !== undefined && !isUpload) {
         headers['Content-Type'] = 'application/json';

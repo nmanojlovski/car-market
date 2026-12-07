@@ -38,6 +38,7 @@ public class SecurityConfig {
     private final UserDetailsService userDetailsService;
     private final LoginThrottle loginThrottle;
     private final ClientIp clientIp;
+    private final LoginTokens loginTokens;
 
     @Bean
     public SecurityFilterChain basicAuthFilterChain(HttpSecurity http) throws Exception {
@@ -45,6 +46,7 @@ public class SecurityConfig {
                 // Made here rather than as a bean: Spring Boot would also run a Filter bean on every request,
                 // outside Spring Security
                 .addFilterBefore(new LoginThrottleFilter(loginThrottle, clientIp), BasicAuthenticationFilter.class)
+                .addFilterBefore(new LoginTokenFilter(loginTokens), BasicAuthenticationFilter.class)
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -57,6 +59,7 @@ public class SecurityConfig {
                         .requestMatchers(SecurityPatterns::isWebPage).permitAll()
                         .requestMatchers(HttpMethod.GET, SecurityPatterns.PUBLIC_READ).permitAll()
                         .requestMatchers(HttpMethod.POST, SecurityPatterns.ACCOUNT).permitAll()
+                        .requestMatchers(HttpMethod.POST, SecurityPatterns.LOGIN).permitAll()
                         .requestMatchers(SecurityPatterns.ALL).authenticated())
                 .httpBasic(basic -> basic.authenticationEntryPoint(SecurityConfig::refuseLogin))
                 .build();

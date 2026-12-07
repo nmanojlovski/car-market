@@ -34,6 +34,11 @@ public class CustomUserDetailsService implements UserDetailsService {
         return mapToCustomUserDetails(account.orElseThrow(() -> new UsernameNotFoundException("User not found")));
     }
 
+    // For a browser that logs in with its cookie (see LoginTokens), whose token already says which account it is
+    public CustomUserDetails loadUserByAccount(Account account) {
+        return mapToCustomUserDetails(account);
+    }
+
     private static Optional<Account> onlyMatch(List<Account> accounts) {
         return accounts.size() == 1 ? Optional.of(accounts.getFirst()) : Optional.empty();
     }

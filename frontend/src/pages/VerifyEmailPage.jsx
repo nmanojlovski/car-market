@@ -22,7 +22,7 @@ export default function VerifyEmailPage() {
     async function confirm() {
         setState({status: 'busy'});
         try {
-            const result = await request('POST', '/api/accounts/verify-email', {token}, null);
+            const result = await request('POST', '/api/accounts/verify-email', {token});
             setState({status: 'done', alreadyVerified: result.alreadyVerified});
             if (session) {
                 refreshAccount().catch(() => {

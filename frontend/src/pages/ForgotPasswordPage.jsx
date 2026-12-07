@@ -18,7 +18,7 @@ export default function ForgotPasswordPage() {
 
     async function handleSubmit({email}) {
         try {
-            await request('POST', '/api/accounts/forgot-password', {email: email.trim()}, null, humanCheck.headers);
+            await request('POST', '/api/accounts/forgot-password', {email: email.trim()}, humanCheck.headers);
         } finally {
             // Each answer from the "are you human" check works once: a new one for the next try
             humanCheck.reset();

@@ -26,7 +26,7 @@ export default function ResetPasswordPage() {
         if (problem) {
             throw new Error(t(problem));
         }
-        await request('POST', '/api/accounts/reset-password', {token, password}, null);
+        await request('POST', '/api/accounts/reset-password', {token, password});
         if (session) {
             logout();
         }

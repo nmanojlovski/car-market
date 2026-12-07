@@ -2,6 +2,7 @@ package com.manojlovski.carmarket.service.impl;
 
 import com.manojlovski.carmarket.config.exception.ConflictException;
 import com.manojlovski.carmarket.config.exception.NotFoundException;
+import com.manojlovski.carmarket.config.security.LoginTokens;
 import com.manojlovski.carmarket.config.security.context.SecurityContext;
 import com.manojlovski.carmarket.config.validation.PasswordRules;
 import com.manojlovski.carmarket.dto.response.VerifyEmailResponse;
@@ -53,6 +54,7 @@ public class AccountEmailServiceImpl implements AccountEmailService {
     private final PasswordEncoder passwordEncoder;
     private final SecurityContext securityContext;
     private final ApplicationEventPublisher events;
+    private final LoginTokens loginTokens;
 
     @Override
     @Transactional
@@ -125,6 +127,8 @@ public class AccountEmailServiceImpl implements AccountEmailService {
         link.setUsedAt(now);
         emailTokenRepository.useUpAll(account.getId(), RESET_PASSWORD, now);
         account.setPassword(passwordEncoder.encode(password));
+        // Whoever knew the old password is logged out everywhere; the owner logs in with the new one
+        loginTokens.endAll(account.getId());
         // The link reached the inbox, which is all that confirming the email proves
         account.setEmailVerified(true);
         log.info("account {} chose a new password with an emailed link", account.getId());

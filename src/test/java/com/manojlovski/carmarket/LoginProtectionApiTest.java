@@ -12,9 +12,6 @@ import org.springframework.test.context.bean.override.convention.TestBean;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -119,6 +116,23 @@ class LoginProtectionApiTest extends IntegrationTest {
         assertThat(login(user.username(), PASSWORD, ip).getStatusCode()).isEqualTo(TOO_MANY_REQUESTS);
     }
 
+    // The web page logs in at /api/auth/login (see LoginTokens); wrong passwords there count with the others
+    @Test
+    void thePageLoginSharesTheLimit() {
+        String ip = newAddress();
+        User user = signUpFrom(newAddress());
+        for (int i = 0; i < 5; i++) {
+            assertThat(pageLogin(user.username(), WRONG, ip).getStatusCode()).isEqualTo(UNAUTHORIZED);
+            login(user.username(), WRONG, ip);
+        }
+
+        ResponseEntity<Map> refused = pageLogin(user.username(), PASSWORD, ip);
+        assertThat(refused.getStatusCode()).isEqualTo(TOO_MANY_REQUESTS);
+        assertThat(refused.getHeaders().get(HttpHeaders.SET_COOKIE)).as("no login").isNull();
+        assertThat(login(user.username(), PASSWORD, ip).getStatusCode()).isEqualTo(TOO_MANY_REQUESTS);
+        assertThat(pageLogin(user.username(), PASSWORD, newAddress()).getStatusCode()).isEqualTo(OK);
+    }
+
     @Test
     void wrongEmailsCountForTheEmail() {
         String ip = newAddress();
@@ -200,6 +214,11 @@ class LoginProtectionApiTest extends IntegrationTest {
         return rest.exchange("/api/accounts/me", GET, new HttpEntity<>(headers), Map.class);
     }
 
+    private ResponseEntity<Map> pageLogin(String login, String password, String ip) {
+        return rest.exchange("/api/auth/login", POST,
+                new HttpEntity<>(Map.of("login", login, "password", password, "remember", true), from(ip)), Map.class);
+    }
+
     private User signUpFrom(String ip) {
         String username = newUsername();
         ResponseEntity<AccountResponse> response = rest.exchange("/api/accounts", POST,
@@ -231,30 +250,5 @@ class LoginProtectionApiTest extends IntegrationTest {
 
     private static String newUsername() {
         return "user-" + UUID.randomUUID().toString().substring(0, 8);
-    }
-
-    // A clock that stands still until a test moves it forward
-    private static class MovableClock extends Clock {
-
-        private volatile Instant now = Instant.now();
-
-        void forward(Duration duration) {
-            now = now.plus(duration);
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
     }
 }

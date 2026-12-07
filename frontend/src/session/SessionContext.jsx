@@ -3,29 +3,52 @@ import {ApiError, isBlockedError, request} from '../api.js';
 import {useToast} from '../components/Toast.jsx';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
 
-// The logged-in user. The API uses HTTP Basic auth, so this browser tab keeps the username and password
-// (in sessionStorage) until you log out or close the tab.
+// The logged-in user. Logging in gives the browser a cookie that the page's JavaScript can't read (see the
+// README's "Staying logged in"); the browser sends it with every API call by itself, so the page keeps neither
+// the password nor the cookie, only the account, to show it at once on the next visit. With "Remember me" that
+// is in localStorage, so every tab and later visits find it; otherwise in sessionStorage, for this tab only.
+// When the server says the cookie no longer works, the page logs out.
 
 const SESSION_KEY = 'car-market-session';
 const SessionContext = createContext(null);
 
-function loadSession() {
+function storages() {
     try {
-        return JSON.parse(sessionStorage.getItem(SESSION_KEY));
+        return [localStorage, sessionStorage];
     } catch {
-        return null;
+        return []; // Storage can be unavailable; the session then lasts until the page reloads
     }
 }
 
-function storeSession(session) {
-    try {
-        if (session) {
-            sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-        } else {
-            sessionStorage.removeItem(SESSION_KEY);
+function loadSession() {
+    for (const storage of storages()) {
+        try {
+            const saved = JSON.parse(storage.getItem(SESSION_KEY));
+            // Logins from before the cookie kept the password here: those are dropped, and their owner logs in again
+            if (saved?.account && !('password' in saved)) {
+                return saved;
+            }
+            storage.removeItem(SESSION_KEY);
+        } catch {
+            // An unreadable entry counts as none
         }
-    } catch {
-        // Storage can be unavailable (private mode); the session then lasts until the page reloads
+    }
+    return null;
+}
+
+// session is {account, remember}, or null after logging out
+function storeSession(session) {
+    for (const storage of storages()) {
+        try {
+            const keepHere = session && (storage === localStorage) === session.remember;
+            if (keepHere) {
+                storage.setItem(SESSION_KEY, JSON.stringify(session));
+            } else {
+                storage.removeItem(SESSION_KEY);
+            }
+        } catch {
+            // See storages()
+        }
     }
 }
 
@@ -44,24 +67,24 @@ export function SessionProvider({children}) {
         setSessionState(value);
     }, []);
 
-    // Calls the API as the logged-in user. If the saved login stops working (password changed, account
-    // deleted elsewhere, or blocked by an admin), the user is logged out; the page then sends them to the
-    // login screen. An admin request refused with 403 means the admin role was taken away since logging in:
+    // Calls the API as the logged-in user. If the login stops working (expired, logged out elsewhere, password
+    // changed on another browser, or blocked by an admin), the user is logged out; the page then sends them to
+    // the login screen. An admin request refused with 403 means the admin role was taken away since logging in:
     // the account is fetched again, so the admin page and its link go away.
     const api = useCallback(async (method, path, body) => {
         const current = sessionRef.current;
         try {
-            return await request(method, path, body, current);
+            return await request(method, path, body);
         } catch (error) {
-            if (error instanceof ApiError && error.status === 401 && current) {
+            if (error instanceof ApiError && error.status === 401 && current && sessionRef.current) {
                 error.lostLogin = true;
                 setSession(null);
                 toast(tRef.current(isBlockedError(error) ? 'error.blocked' : 'toast.loginAgain'));
             }
             if (error instanceof ApiError && error.status === 403 && path.startsWith('/api/admin/') && current) {
-                request('GET', '/api/accounts/me', undefined, current).then(account => {
+                request('GET', '/api/accounts/me').then(account => {
                     const now = sessionRef.current;
-                    if (now && now.username === current.username && now.password === current.password) {
+                    if (now && now.account.id === account.id) {
                         setSession({...now, account});
                     }
                 }, () => {
@@ -71,16 +94,28 @@ export function SessionProvider({children}) {
         }
     }, [setSession, toast]);
 
-    // login is the username or the email, kept exactly as typed for the requests that follow: swapping an email
-    // for the username could point an old username that looks like an email at someone else's account. The page
-    // shows the username from session.account.
-    const login = useCallback(async (login, password) => {
-        const account = await request('GET', '/api/accounts/me', undefined, {username: login, password});
-        setSession({username: login, password, account});
+    // login is the username or the email. remember keeps the login for 30 days, also after the browser closes.
+    const login = useCallback(async (login, password, remember) => {
+        const account = await request('POST', '/api/auth/login', {login, password, remember});
+        setSession({account, remember});
         return account;
     }, [setSession]);
 
-    const logout = useCallback(() => setSession(null), [setSession]);
+    // Logged out on the page at once; the server then ends the login and clears the cookie
+    const logout = useCallback(async () => {
+        setSession(null);
+        try {
+            await request('POST', '/api/auth/logout');
+        } catch {
+            // The cookie's login ends by itself when it expires
+        }
+    }, [setSession]);
+
+    // Ends the login on every browser, this one included
+    const logoutEverywhere = useCallback(async () => {
+        await api('POST', '/api/auth/logout-everywhere');
+        setSession(null);
+    }, [api, setSession]);
 
     // Fetches the account again, e.g. to learn whether the user has a seller profile now
     const refreshAccount = useCallback(async () => {
@@ -91,8 +126,9 @@ export function SessionProvider({children}) {
         return account;
     }, [api, setSession]);
 
-    // The account is kept from when the user logged in. Fetch it again when the page loads, so a role given
-    // or taken away in the meantime (see the README's "Admin" section) shows after a reload.
+    // The account is kept from when the user logged in. Fetch it again when the page loads: that checks the
+    // login still works, and a role given or taken away in the meantime (see the README's "Admin" section)
+    // shows after a reload.
     useEffect(() => {
         if (sessionRef.current) {
             refreshAccount().catch(() => {
@@ -101,8 +137,8 @@ export function SessionProvider({children}) {
     }, [refreshAccount]);
 
     const value = useMemo(
-        () => ({session, setSession, api, login, logout, refreshAccount}),
-        [session, setSession, api, login, logout, refreshAccount]);
+        () => ({session, setSession, api, login, logout, logoutEverywhere, refreshAccount}),
+        [session, setSession, api, login, logout, logoutEverywhere, refreshAccount]);
 
     return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

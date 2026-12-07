@@ -17,7 +17,7 @@ export function FavoritesProvider({children}) {
     const [ids, setIds] = useState(() => new Set());
     const idsRef = useRef(ids);
     idsRef.current = ids;
-    const loggedInAs = session?.username ?? null;
+    const loggedInAs = session?.account?.id ?? null;
 
     useEffect(() => {
         if (!loggedInAs) {

@@ -2844,6 +2844,20 @@ textarea:focus {
     font-size: .92rem;
 }
 
+/* Under the login settings: a line about it, then the button */
+.logout-everywhere {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+.logout-everywhere p {
+    margin: 0;
+}
+
 /* The email in the settings: shown, but not editable */
 input[readonly] {
     background: var(--surface-raised);
