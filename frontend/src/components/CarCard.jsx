@@ -7,6 +7,7 @@ import {thumbUrl} from '../photos.js';
 import CarArt from './CarArt.jsx';
 import {SellerLogo} from './CompanyLogo.jsx';
 import HeartButton from './HeartButton.jsx';
+import Price from './Price.jsx';
 
 export function PinIcon() {
     return (
@@ -33,7 +34,7 @@ function CameraIcon() {
 // Admins can make a card orange (highlighted) and mark it sponsored (a tag at the photo's bottom left).
 export default function CarCard({car, seller, actions, onFavoriteChange}) {
     const {session} = useSession();
-    const {t, colorName, formatPrice, formatNumber, municipalityName, cityName} = useLanguage();
+    const {t, colorName, formatNumber, municipalityName, cityName} = useLanguage();
     const paint = paintFor(car.color);
     const photos = car.photoIds ?? [];
     const link = carPath(car);
@@ -59,7 +60,7 @@ export default function CarCard({car, seller, actions, onFavoriteChange}) {
             <div className="car-body-text">
                 <div className="car-title">
                     <h3><Link to={link}><small>{car.brand}</small>{car.model}</Link></h3>
-                    <span className="price">{formatPrice(car.price, car.currency)}</span>
+                    <Price price={car.price} currency={car.currency}/>
                 </div>
                 <ul className="specs">
                     {car.municipality && (

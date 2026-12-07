@@ -69,6 +69,10 @@ The source is in `frontend/`:
 Anyone can browse and search the cars and open a car's page; listing and changing cars needs an account.
 The cars page shows the search box and the municipality filter, with the other filters behind "More filters"
 and the sort order above the results.
+Every price (on the cards, a car's page, the listing form's preview and the admin page) shows, under it in
+smaller grey type, about the same amount in the other currency: "9.000 €" over "≈ 553.500 ден.", and the
+other way round. It uses the same 61.5 denars per euro as the price filter (`MKD_PER_EUR` in
+`src/constants.js`, `Currency.java` on the backend) and rounds to whole euros or denars.
 Search filters are kept in the address (for example `/cars?brand=Audi&maxPrice=20000`), so a search can be
 bookmarked or shared.
 
