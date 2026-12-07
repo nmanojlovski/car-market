@@ -1,9 +1,11 @@
 package com.manojlovski.carmarket.service;
 
 import com.manojlovski.carmarket.model.Car;
+import com.manojlovski.carmarket.model.Customer;
 import com.manojlovski.carmarket.model.CarPhoto;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface CarPhotoService {
@@ -22,10 +24,10 @@ public interface CarPhotoService {
 
     CarPhoto getPhoto(String photoId);
 
-    // A photo as shown in a car list: a small JPEG, or the photo itself when it is small already. Made the first
-    // time it is asked for if it doesn't exist yet (photos from before thumbnails existed).
-    PhotoFile getThumbnail(String photoId);
+    // The files of these cars' photos, deleted once the transaction deleting the cars has committed (the
+    // database deletes the rows itself, ON DELETE CASCADE)
+    void deleteFilesOfCars(Collection<String> carIds);
 
-    record PhotoFile(byte[] data, String contentType) {
-    }
+    // The same for a seller profile being deleted: the photos of all its cars, and its logo
+    void deleteFilesOfSeller(Customer customer);
 }

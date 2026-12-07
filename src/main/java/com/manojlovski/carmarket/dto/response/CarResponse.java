@@ -47,7 +47,10 @@ public class CarResponse {
 
     private Municipality municipality;
 
-    // In display order; each one is served at /api/photos/{id}, and the first is the cover photo
+    // In display order, the first being the cover photo: each with where browsers load it and its small version
+    private List<CarPhotoResponse> photos;
+
+    // The same photos' ids, in the same order
     private List<String> photoIds;
 
     private String customerId;

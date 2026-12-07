@@ -1,5 +1,6 @@
 package com.manojlovski.carmarket.web;
 
+import com.manojlovski.carmarket.images.ImageFiles;
 import com.manojlovski.carmarket.model.Car;
 import com.manojlovski.carmarket.model.Customer;
 import com.manojlovski.carmarket.model.enums.Currency;
@@ -28,14 +29,14 @@ public class WebPageService {
     public record CarPage(String id, String brand, String model, int year, String color, BigDecimal price,
                           Currency currency, Integer mileage, FuelType fuelType, Transmission transmission,
                           Integer engineSize, Integer power, String description, String sellerId, String sellerName,
-                          SellerType sellerType, List<String> photoIds) {
+                          SellerType sellerType, List<String> photoUrls) {
 
         public String key() {
             return Slugs.key(Slugs.carSlug(brand, model, year), id);
         }
     }
 
-    public record SellerPage(String id, String name, long carCount, String coverPhotoId) {
+    public record SellerPage(String id, String name, long carCount, String coverPhotoUrl) {
 
         public String key() {
             return Slugs.key(Slugs.sellerSlug(name), id);
@@ -46,6 +47,7 @@ public class WebPageService {
     private final CustomerRepository customerRepository;
     private final AccountRepository accountRepository;
     private final CarPhotoRepository carPhotoRepository;
+    private final ImageFiles imageFiles;
 
     public Optional<CarPage> findCar(String id) {
         return carRepository.findById(id)
@@ -69,16 +71,19 @@ public class WebPageService {
         return new CarPage(car.getId(), car.getBrand(), car.getModel(), car.getYear(), car.getColor(), car.getPrice(),
                 car.getCurrency(), car.getMileage(), car.getFuelType(), car.getTransmission(), car.getEngineSize(),
                 car.getPower(), car.getDescription(), seller.getId(), seller.getName(), seller.getSellerType(),
-                photoIds(car.getId()));
+                photoUrls(car.getId()));
     }
 
     private SellerPage sellerPage(Customer customer) {
         List<CarRepository.CarRef> cars = carRepository.findRefsByCustomerIds(List.of(customer.getId()));
-        String coverPhotoId = cars.isEmpty() ? null : photoIds(cars.getFirst().getId()).stream().findFirst().orElse(null);
-        return new SellerPage(customer.getId(), customer.getName(), cars.size(), coverPhotoId);
+        String coverPhotoUrl = cars.isEmpty() ? null : photoUrls(cars.getFirst().getId()).stream().findFirst().orElse(null);
+        return new SellerPage(customer.getId(), customer.getName(), cars.size(), coverPhotoUrl);
     }
 
-    private List<String> photoIds(String carId) {
-        return carPhotoRepository.findRefsByCarIds(List.of(carId)).stream().map(CarPhotoRepository.PhotoRef::getId).toList();
+    // Where the car's photos are loaded from, in display order
+    private List<String> photoUrls(String carId) {
+        return carPhotoRepository.findRefsByCarIds(List.of(carId)).stream()
+                .map(photo -> imageFiles.url(photo.getStorageKey()))
+                .toList();
     }
 }

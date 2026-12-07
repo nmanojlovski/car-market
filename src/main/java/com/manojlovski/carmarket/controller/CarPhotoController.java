@@ -1,16 +1,19 @@
 package com.manojlovski.carmarket.controller;
 
+import com.manojlovski.carmarket.dto.response.CarPhotoResponse;
 import com.manojlovski.carmarket.dto.response.CarResponse;
-import com.manojlovski.carmarket.model.CarPhoto;
+import com.manojlovski.carmarket.images.ImageFiles;
 import com.manojlovski.carmarket.service.CarPhotoService;
 import com.manojlovski.carmarket.service.CarService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 
@@ -20,6 +23,7 @@ public class CarPhotoController {
 
     private final CarPhotoService carPhotoService;
     private final CarService carService;
+    private final ImageFiles imageFiles;
 
     // Upload one or more photos as multipart form data, each in a part named "files". Returns the car.
     @PostMapping(path = "/api/cars/{carId}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -34,25 +38,23 @@ public class CarPhotoController {
         return carService.findById(carId);
     }
 
-    // The small version of a photo, for the car lists (see CarPhotoService.getThumbnail). Public and cached like
-    // the photo itself.
-    @GetMapping("/api/photos/{photoId}/thumbnail")
-    public ResponseEntity<byte[]> getThumbnail(@PathVariable String photoId) {
-        CarPhotoService.PhotoFile photo = carPhotoService.getThumbnail(photoId);
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(photo.contentType()))
-                .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
-                .body(photo.data());
+    // Photos are loaded from where they are kept (CarResponse.photos), not from here. These two addresses were
+    // used before that and are kept for links already shared or indexed: they send the browser on. A photo's file
+    // never changes, so the redirect may be cached for good.
+    @GetMapping("/api/photos/{photoId}")
+    public ResponseEntity<Void> getPhoto(@PathVariable String photoId) {
+        return movedTo(CarPhotoResponse.of(carPhotoService.getPhoto(photoId), imageFiles).url());
     }
 
-    // Public, so visitors who aren't logged in see the photos too. A photo never changes (a new upload gets
-    // a new id), so browsers may keep it cached for good.
-    @GetMapping("/api/photos/{photoId}")
-    public ResponseEntity<byte[]> getPhoto(@PathVariable String photoId) {
-        CarPhoto photo = carPhotoService.getPhoto(photoId);
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(photo.getContentType()))
-                .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
-                .body(photo.getData());
+    @GetMapping("/api/photos/{photoId}/thumbnail")
+    public ResponseEntity<Void> getThumbnail(@PathVariable String photoId) {
+        return movedTo(CarPhotoResponse.of(carPhotoService.getPhoto(photoId), imageFiles).thumbnailUrl());
+    }
+
+    private static ResponseEntity<Void> movedTo(String url) {
+        return ResponseEntity.status(HttpStatus.MOVED_PERMANENTLY)
+                .location(URI.create(url))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic())
+                .build();
     }
 }

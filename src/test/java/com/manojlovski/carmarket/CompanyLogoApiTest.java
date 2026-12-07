@@ -23,6 +23,7 @@ import static org.springframework.http.HttpMethod.PUT;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
+import static org.springframework.http.HttpStatus.FOUND;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.OK;
 import static org.springframework.http.HttpStatus.PAYLOAD_TOO_LARGE;
@@ -40,29 +41,34 @@ class CompanyLogoApiTest extends IntegrationTest {
         assertThat(rest.getForEntity(url, byte[].class).getStatusCode()).isEqualTo(NOT_FOUND);
 
         String logoUrl = uploadLogo(company, id, PNG).getLogoUrl();
-        assertThat(logoUrl).startsWith(url + "?v=");
-        // Anyone may see it, and its address with ?v= may be kept for good
-        ResponseEntity<byte[]> logo = rest.getForEntity(logoUrl, byte[].class);
+        assertThat(logoUrl).startsWith("/images/logos/" + id + "/").endsWith(".png");
+        // Anyone may see it, and it may be kept for good: a new logo gets a new address
+        ResponseEntity<byte[]> logo = image(logoUrl);
         assertThat(logo.getStatusCode()).isEqualTo(OK);
         assertThat(logo.getHeaders().getContentType()).isEqualTo(MediaType.IMAGE_PNG);
         assertThat(logo.getBody()).isEqualTo(PNG);
         assertThat(logo.getHeaders().getCacheControl()).contains("immutable");
-        assertThat(rest.getForEntity(url, byte[].class).getHeaders().getCacheControl()).isEqualTo("no-cache");
+        // The address the logo used to have sends the browser on to the current one, and isn't kept
+        ResponseEntity<String> old = noRedirects().getForEntity(url, String.class);
+        assertThat(old.getStatusCode()).isEqualTo(FOUND);
+        assertThat(old.getHeaders().getLocation()).hasToString(logoUrl);
+        assertThat(old.getHeaders().getCacheControl()).isEqualTo("no-cache");
 
         // The profile and the company's cars carry the address
         String carId = createCar(company, new BigDecimal("12000"));
         assertThat(rest.getForObject("/api/cars/" + carId, CarResponse.class).getSellerLogoUrl()).isEqualTo(logoUrl);
         assertThat(rest.getForObject("/api/customers/" + id, CustomerResponse.class).getLogoUrl()).isEqualTo(logoUrl);
 
-        // A new logo gets a new address, and the old one is no longer kept
+        // A new logo gets a new address, and the old file goes
         String newUrl = uploadLogo(company, id, WEBP).getLogoUrl();
-        assertThat(newUrl).startsWith(url + "?v=").isNotEqualTo(logoUrl);
-        assertThat(rest.getForEntity(newUrl, byte[].class).getBody()).isEqualTo(WEBP);
-        assertThat(rest.getForEntity(logoUrl, byte[].class).getHeaders().getCacheControl()).isEqualTo("no-cache");
+        assertThat(newUrl).isNotEqualTo(logoUrl).endsWith(".webp");
+        assertThat(image(newUrl).getBody()).isEqualTo(WEBP);
+        assertThat(stored(logoUrl)).isFalse();
 
         ResponseEntity<CustomerResponse> removed = as(company).exchange(url, DELETE, null, CustomerResponse.class);
         assertThat(removed.getStatusCode()).isEqualTo(OK);
         assertThat(removed.getBody().getLogoUrl()).isNull();
+        assertThat(stored(newUrl)).isFalse();
         assertThat(rest.getForEntity(url, byte[].class).getStatusCode()).isEqualTo(NOT_FOUND);
         assertThat(rest.getForObject("/api/cars/" + carId, CarResponse.class).getSellerLogoUrl()).isNull();
     }
@@ -110,8 +116,9 @@ class CompanyLogoApiTest extends IntegrationTest {
         uploadLogo(company, id, PNG);
 
         assertThat(send(admin, PUT, "/api/admin/accounts/" + company.accountId() + "/block", null)).isEqualTo(OK);
-        assertThat(rest.getForEntity(logoPath(id), byte[].class).getStatusCode()).isEqualTo(NOT_FOUND);
-        assertThat(as(admin).getForEntity(logoPath(id), byte[].class).getStatusCode()).isEqualTo(OK);
+        assertThat(noRedirects().getForEntity(logoPath(id), String.class).getStatusCode()).isEqualTo(NOT_FOUND);
+        assertThat(noRedirects().withBasicAuth(admin.username(), PASSWORD).getForEntity(logoPath(id), String.class)
+                .getStatusCode()).isEqualTo(FOUND);
     }
 
     private String createCompany(User user) {

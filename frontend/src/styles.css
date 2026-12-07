@@ -3166,6 +3166,13 @@ input[readonly] {
     accent-color: var(--accent);
 }
 
+/* Cloudflare's "are you human" widget (HumanCheck.jsx): room kept for it, so the button doesn't jump down when
+   it appears. It is 300px wide, which fits the narrowest phones inside the form. */
+.human-check {
+    min-height: 65px;
+    max-width: 100%;
+}
+
 .legal {
     max-width: 780px;
     line-height: 1.65;

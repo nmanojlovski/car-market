@@ -34,7 +34,7 @@ public class WebPages {
     public String car(HttpServletRequest request, WebPageService.CarPage car) {
         PageTexts texts = PageTexts.of(request);
         String url = publicUrl.of(request, "/cars/" + car.key());
-        String image = car.photoIds().isEmpty() ? null : photoUrl(request, car.photoIds().getFirst());
+        String image = car.photoUrls().isEmpty() ? null : fullUrl(request, car.photoUrls().getFirst());
         return pageHtml.render(new PageHtml.Head(texts.language(),
                 texts.carTitle(car.year(), car.brand(), car.model(), car.price(), car.currency()),
                 texts.carDescription(car.year(), car.mileage(), car.fuelType(), car.transmission(), car.power(),
@@ -44,7 +44,7 @@ public class WebPages {
 
     public String seller(HttpServletRequest request, WebPageService.SellerPage seller) {
         PageTexts texts = PageTexts.of(request);
-        String image = seller.coverPhotoId() == null ? null : photoUrl(request, seller.coverPhotoId());
+        String image = seller.coverPhotoUrl() == null ? null : fullUrl(request, seller.coverPhotoUrl());
         return pageHtml.render(new PageHtml.Head(texts.language(), texts.sellerTitle(seller.name()),
                 texts.sellerDescription(seller.name(), seller.carCount()),
                 publicUrl.of(request, "/sellers/" + seller.key()), image, "profile", false, null));
@@ -64,8 +64,10 @@ public class WebPages {
                 null, null, "website", true, null));
     }
 
-    private String photoUrl(HttpServletRequest request, String photoId) {
-        return publicUrl.of(request, "/api/photos/" + photoId);
+    // Search engines and link previews need a full address. R2's are full already; the local folder's are on
+    // this site.
+    private String fullUrl(HttpServletRequest request, String url) {
+        return url.startsWith("/") ? publicUrl.of(request, url) : url;
     }
 
     // The car described for search engines in schema.org terms (https://schema.org/Car), so they can show its
@@ -105,8 +107,8 @@ public class WebPages {
         if (car.description() != null && !car.description().isBlank()) {
             data.put("description", car.description());
         }
-        if (!car.photoIds().isEmpty()) {
-            data.put("image", car.photoIds().stream().map(photoId -> photoUrl(request, photoId)).toList());
+        if (!car.photoUrls().isEmpty()) {
+            data.put("image", car.photoUrls().stream().map(photoUrl -> fullUrl(request, photoUrl)).toList());
         }
         Map<String, Object> offer = new LinkedHashMap<>();
         offer.put("@type", "Offer");

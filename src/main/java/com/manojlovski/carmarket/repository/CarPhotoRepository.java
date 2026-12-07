@@ -7,36 +7,40 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 
 public interface CarPhotoRepository extends JpaRepository<CarPhoto, String> {
 
-    // Which photos each car has, in display order, without loading the images themselves
-    @Query("select p.car.id as carId, p.id as id from CarPhoto p where p.car.id in :carIds order by p.sortOrder, p.createdAt")
+    // Which photos each car has, in display order, and where their files are
+    @Query("select p.car.id as carId, p.id as id, p.storageKey as storageKey, p.thumbnailKey as thumbnailKey"
+            + " from CarPhoto p where p.car.id in :carIds order by p.sortOrder, p.createdAt")
     List<PhotoRef> findRefsByCarIds(@Param("carIds") Collection<String> carIds);
 
     long countByCarId(String carId);
 
-    // Which of these photos belong to the car, without loading the images
+    // Which of these photos belong to the car
     @Query("select p.id from CarPhoto p where p.car.id = :carId and p.id in :photoIds")
     List<String> findIdsOfCar(@Param("carId") String carId, @Param("photoIds") Collection<String> photoIds);
 
     @Query("select coalesce(max(p.sortOrder), 0) from CarPhoto p where p.car.id = :carId")
     int findLastSortOrder(@Param("carId") String carId);
 
-    // A photo's thumbnail and type, without loading the photo itself
-    @Query("select p.thumbnail as thumbnail, p.contentType as contentType from CarPhoto p where p.id = :id")
-    Optional<ThumbnailRef> findThumbnailById(@Param("id") String id);
+    // The same for photos picked by id, and for all the photos of a seller's cars. Never the entities: these are
+    // read just before the rows are deleted, and a loaded photo would point at a car that is gone.
+    @Query("select p.car.id as carId, p.id as id, p.storageKey as storageKey, p.thumbnailKey as thumbnailKey"
+            + " from CarPhoto p where p.id in :ids")
+    List<PhotoRef> findRefsByIds(@Param("ids") Collection<String> ids);
+
+    @Query("select p.car.id as carId, p.id as id, p.storageKey as storageKey, p.thumbnailKey as thumbnailKey"
+            + " from CarPhoto p where p.car.customer.id = :customerId")
+    List<PhotoRef> findRefsByCustomerId(@Param("customerId") String customerId);
 
     interface PhotoRef {
         String getCarId();
 
         String getId();
-    }
 
-    interface ThumbnailRef {
-        byte[] getThumbnail();
+        String getStorageKey();
 
-        String getContentType();
+        String getThumbnailKey();
     }
 }

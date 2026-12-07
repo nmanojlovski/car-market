@@ -999,6 +999,15 @@ export const MK_API_MESSAGES = [
     [/^The password needs at least (\d+) characters, an uppercase letter, a lowercase letter and a digit$/,
         'Лозинката мора да има најмалку $1 карактери, голема буква, мала буква и бројка.'],
     [/^This email is waiting to be confirmed\..*$/, 'Оваа е-пошта чека потврда. Ако е твоја, провери го сандачето или користи заборавена лозинка.'],
+    // Limits on logins and sign-ups (LoginThrottle, RequestLimits, HumanCheck)
+    [/^Too many failed logins\. Try again in 1 minute\.$/, 'Премногу погрешни обиди за најава. Обиди се повторно за 1 минута.'],
+    [/^Too many failed logins\. Try again in (\d+) minutes\.$/, 'Премногу погрешни обиди за најава. Обиди се повторно за $1 минути.'],
+    [/^Too many new accounts from this address\. Try again in 1 minute\.$/, 'Премногу нови сметки од оваа адреса. Обиди се повторно за 1 минута.'],
+    [/^Too many new accounts from this address\. Try again in (\d+) minutes\.$/, 'Премногу нови сметки од оваа адреса. Обиди се повторно за $1 минути.'],
+    [/^Too many password requests from this address\. Try again in 1 minute\.$/, 'Премногу барања за лозинка од оваа адреса. Обиди се повторно за 1 минута.'],
+    [/^Too many password requests from this address\. Try again in (\d+) minutes\.$/, 'Премногу барања за лозинка од оваа адреса. Обиди се повторно за $1 минути.'],
+    [/^Confirm that you're not a robot$/, 'Потврди дека не си робот.'],
+    [/^The check that you're not a robot isn't working right now$/, 'Проверката дека не си робот моментално не работи. Обиди се повторно за малку.'],
 ];
 
 export const MK_VALIDATION_MESSAGES = [
