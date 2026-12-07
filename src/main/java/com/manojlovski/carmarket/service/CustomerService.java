@@ -22,9 +22,6 @@ public interface CustomerService {
 
     CustomerResponse deleteLogo(String id);
 
-    Logo getLogo(String id);
-
-    // A logo's picture and the address it is served at now (logoUrl), whose ?v= changes with every new logo
-    record Logo(byte[] data, String contentType, String url) {
-    }
+    // Where the company's logo is loaded from; 404 without one, or for a blocked seller (except for admins)
+    String logoUrl(String id);
 }

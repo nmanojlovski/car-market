@@ -6,7 +6,9 @@ import com.manojlovski.carmarket.config.exception.NotFoundException;
 import com.manojlovski.carmarket.config.security.context.SecurityContext;
 import com.manojlovski.carmarket.dto.request.CarRequest;
 import com.manojlovski.carmarket.dto.request.CarSearchRequest;
+import com.manojlovski.carmarket.dto.response.CarPhotoResponse;
 import com.manojlovski.carmarket.dto.response.CarResponse;
+import com.manojlovski.carmarket.images.ImageFiles;
 import com.manojlovski.carmarket.dto.response.PageResponse;
 import com.manojlovski.carmarket.model.Car;
 import com.manojlovski.carmarket.model.Customer;
@@ -45,6 +47,8 @@ public class CarServiceImpl implements CarService {
     private final SecurityContext securityContext;
     private final CustomerRepository customerRepository;
     private final AccountRepository accountRepository;
+    private final ImageFiles imageFiles;
+    private final SellerLogos sellerLogos;
 
     @Override
     @Transactional(readOnly = true)
@@ -129,10 +133,12 @@ public class CarServiceImpl implements CarService {
         delete(car);
     }
 
-    // The database deletes the car's photos along with it (ON DELETE CASCADE on car_photo)
+    // The database deletes the car's photos along with it (ON DELETE CASCADE on car_photo); their files go once
+    // that has committed
     @Transactional
     @Override
     public void delete(Car car) {
+        carPhotoService.deleteFilesOfCars(List.of(car.getId()));
         carRepository.delete(car);
     }
 
@@ -176,34 +182,34 @@ public class CarServiceImpl implements CarService {
         return mapToCarResponses(List.of(car)).getFirst();
     }
 
-    // Looks up the photo ids of all the cars with one query, rather than one query per car. Only admins are
+    // Looks up the photos of all the cars with one query, rather than one query per car. Only admins are
     // shown blocked sellers' cars, so only for them is it worth asking which sellers are blocked.
     private List<CarResponse> mapToCarResponses(List<Car> cars) {
-        Map<String, List<String>> photoIds = photoIdsByCar(cars.stream().map(Car::getId).toList());
+        Map<String, List<CarPhotoResponse>> photos = photosByCar(cars.stream().map(Car::getId).toList());
         Set<String> blockedSellers = securityContext.isAdmin() && !cars.isEmpty()
                 ? Set.copyOf(accountRepository.findBlockedCustomerIds())
                 : Set.of();
         return cars.stream()
                 .map(car -> {
-                    CarResponse response = mapToCarResponse(car, photoIds.getOrDefault(car.getId(), List.of()));
+                    CarResponse response = mapToCarResponse(car, photos.getOrDefault(car.getId(), List.of()));
                     response.setSellerBlocked(blockedSellers.contains(car.getCustomer().getId()));
                     return response;
                 })
                 .toList();
     }
 
-    private Map<String, List<String>> photoIdsByCar(Collection<String> carIds) {
+    private Map<String, List<CarPhotoResponse>> photosByCar(Collection<String> carIds) {
         if (carIds.isEmpty()) {
             return Map.of();
         }
-        Map<String, List<String>> photoIds = new HashMap<>();
+        Map<String, List<CarPhotoResponse>> photos = new HashMap<>();
         for (CarPhotoRepository.PhotoRef photo : carPhotoRepository.findRefsByCarIds(carIds)) {
-            photoIds.computeIfAbsent(photo.getCarId(), carId -> new ArrayList<>()).add(photo.getId());
+            photos.computeIfAbsent(photo.getCarId(), carId -> new ArrayList<>()).add(CarPhotoResponse.of(photo, imageFiles));
         }
-        return photoIds;
+        return photos;
     }
 
-    private CarResponse mapToCarResponse(Car car, List<String> photoIds) {
+    private CarResponse mapToCarResponse(Car car, List<CarPhotoResponse> photos) {
         CarResponse carResponse = new CarResponse();
         carResponse.setId(car.getId());
         carResponse.setSlug(Slugs.carSlug(car.getBrand(), car.getModel(), car.getYear()));
@@ -222,12 +228,13 @@ public class CarServiceImpl implements CarService {
         carResponse.setMunicipality(car.getMunicipality());
         carResponse.setHighlighted(car.isHighlighted());
         carResponse.setSponsored(car.isSponsored());
-        carResponse.setPhotoIds(photoIds);
+        carResponse.setPhotoIds(photos.stream().map(CarPhotoResponse::id).toList());
+        carResponse.setPhotos(photos);
         carResponse.setCustomerId(car.getCustomer().getId());
         carResponse.setSellerName(car.getCustomer().getName());
         carResponse.setSellerSlug(Slugs.sellerSlug(car.getCustomer().getName()));
         carResponse.setSellerType(car.getCustomer().getSellerType());
-        carResponse.setSellerLogoUrl(SellerLogos.url(car.getCustomer()));
+        carResponse.setSellerLogoUrl(sellerLogos.url(car.getCustomer()));
         carResponse.setCreatedAt(car.getCreatedAt());
         carResponse.setUpdatedAt(car.getUpdatedAt());
 
