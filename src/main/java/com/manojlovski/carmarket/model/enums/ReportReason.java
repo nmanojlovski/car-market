@@ -14,5 +14,9 @@ public enum ReportReason {
     SPAM,
     // The car is already sold or no longer available
     SOLD,
-    OTHER
+    OTHER,
+    // Made by the photo check (PhotoChecks), never by a user: a new photo or logo the admins should look at
+    PHOTO_CHECK,
+    // Made by the photo check too: a new photo or logo it turned away, so the admins see who tries
+    PHOTO_REFUSED
 }

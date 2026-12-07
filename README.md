@@ -339,7 +339,7 @@ Logged-in users can report a listing (**Report this listing** on the car's page)
 seller** on the seller's page) for one of these reasons: abuse or offensive behaviour (`ABUSE`), wrong or false
 information (`WRONG_INFO`), wrong or inappropriate photos (`WRONG_PHOTOS`), a suspected scam (`FRAUD`), spam or a
 duplicate listing (`SPAM`), already sold or not available (`SOLD`), or something else (`OTHER`, which needs a
-description). A description of up to 1000 characters is optional for the others. Visitors are asked to log in
+description). The [photo check](#photo-check) makes reports of its own, with the reasons `PHOTO_CHECK` and `PHOTO_REFUSED`. A description of up to 1000 characters is optional for the others. Visitors are asked to log in
 first. Users can't report themselves, and can't report the same listing or seller again while their first
 report is still open.
 
@@ -428,6 +428,37 @@ Spring's own mail support and no Resend library, so another provider is only a m
 3. Add a DMARC record in Cloudflare: `TXT` named `_dmarc.mail.mycars.mk` with `v=DMARC1; p=none;`.
 4. Create an API key with **Sending access** only, for that domain. Set it as `MAIL_PASSWORD` where the app
    runs, never in a file in git.
+
+## Photo check
+
+Every new car photo and company logo is checked for sexual or violent content before it is stored, with
+OpenAI's moderation (`omni-moderation-latest`, free; `OpenAiImageCheck.java`, `PhotoChecks.java`). It is on when
+`OPENAI_API_KEY` is set (an API key from platform.openai.com) and off without it, as in the tests.
+
+- The photo's thumbnail is sent (the photo itself when it is small), as a data URL; all of an upload's photos at
+  once, as each takes about a second. OpenAI gets the picture and nothing about the seller.
+- The worst score of the categories it scores for pictures (`sexual`, `violence`, `violence/graphic` and the
+  `self-harm` ones) decides:
+
+  | Worst score | What happens |
+  |---|---|
+  | 0.8 or more (`app.photo-check.refuse-score`) | Turned away: 400 `New photo 2 isn't allowed: it may show sexual or violent content` (or `This logo isn't allowed: …`), and nothing of that upload is saved. The admins still get a report of the try |
+  | 0.4 or more (`app.photo-check.review-score`) | Goes on the site, and the admins get a report |
+  | less | Goes on the site |
+
+- When the check doesn't answer (down, or 15 seconds without an answer), the photo goes on the site and the
+  admins get a report, so sellers are never stuck because of it.
+- The reports have no reporter; the admin page shows them as coming from the photo check, with the score in the
+  description. `PHOTO_CHECK` is for a picture that went on the site (`Photo check, new photos: photo 2: violence
+  0.55`), `PHOTO_REFUSED` for one that was turned away (`Photo check refused new photos for the 2019 Audi A4:
+  photo 2: sexual 0.97. Nothing of that upload was saved.`). Every try makes its own report about the seller, so
+  someone who keeps trying shows up there, and the admins can block them. A refused picture isn't kept, so the
+  admins see only its score. Users can't pick these reasons themselves.
+- No check is perfect: the **Report** buttons stay for what it misses. Suspected child sexual abuse material must
+  not be sent to OpenAI; for that, turn on Cloudflare's free CSAM Scanning Tool once the domain is on Cloudflare.
+- The Privacy Policy names OpenAI among the services that get data.
+
+Locally, set `OPENAI_API_KEY` in the environment the app is started with; without it nothing is checked.
 
 ## Company logos
 

@@ -129,6 +129,7 @@ export const LEGAL = {
                     items: [
                         'Resend (испраќање на е-пошта): ја добива твојата е-пошта и текстот на пораката. ****** ПРОВЕРИ ДАЛИ РАБОТИ ВО ЕУ ИЛИ ВО САД И ДАЛИ ТРЕБА ДОГОВОР ЗА ОБРАБОТКА ******',
                         'OpenStreetMap (мапи и пребарување на локација): добива твоја IP-адреса кога се вчитува мапа или се бара место. Не им праќаме друг податок за тебе.',
+                        'OpenAI (автоматска проверка на фотографии): ја добива секоја нова фотографија на автомобил и секое ново лого, за да провери дали има сексуална или насилна содржина. Не добива твое име ниту друг податок за тебе. ****** ПРОВЕРИ ДАЛИ ТРЕБА ДОГОВОР ЗА ОБРАБОТКА И ДОЗВОЛА ЗА ПРЕНОС НАДВОР ОД ЕУ (САД) ******',
                         '****** ИМЕ НА ХОСТИНГ ПРОВАЈДЕРОТ ГДЕ РАБОТИ САЈТОТ И ГДЕ СЕ ЧУВААТ ПОДАТОЦИТЕ ******',
                         'Државни органи, ако законот тоа го бара.',
                         'Не ги продаваме твоите податоци и не ги користиме за рекламирање. ****** ПОТВРДИ ДА ОДГОВАРА НА ВИСТИНАТА ******',
@@ -284,6 +285,7 @@ export const LEGAL = {
                     items: [
                         'Resend (sending email): gets your email address and the text of the message. ****** CHECK WHETHER IT OPERATES IN THE EU OR THE US AND WHETHER A PROCESSING AGREEMENT IS NEEDED ******',
                         'OpenStreetMap (maps and place search): gets your IP address when a map loads or a place is searched. We send them nothing else about you.',
+                        'OpenAI (automatic photo check): gets every new car photo and every new logo, to check for sexual or violent content. It gets neither your name nor anything else about you. ****** CHECK WHETHER A PROCESSING AGREEMENT AND A TRANSFER OUTSIDE THE EU (US) NEED TO BE COVERED ******',
                         '****** NAME OF THE HOSTING COMPANY WHERE THE SITE RUNS AND THE DATA IS KEPT ******',
                         'Public authorities, where the law requires it.',
                         'We do not sell your data and do not use it for advertising. ****** CONFIRM THIS IS TRUE ******',
@@ -439,6 +441,7 @@ export const LEGAL = {
                     items: [
                         'Resend (dërgimi i email-ave): merr adresën tënde të email-it dhe tekstin e mesazhit. ****** KONTROLLO NËSE VEPRON NË BE APO NË SHBA DHE NËSE NEVOJITET MARRËVESHJE PËR PËRPUNIMIN E TË DHËNAVE ******',
                         'OpenStreetMap (hartat dhe kërkimi i vendeve): merr adresën tënde IP kur ngarkohet një hartë ose kërkohet një vend. Nuk u dërgojmë asnjë të dhënë tjetër për ty.',
+                        'OpenAI (kontrolli automatik i fotove): merr çdo foto të re të veturës dhe çdo logo të ri, për të kontrolluar nëse ka përmbajtje seksuale ose të dhunshme. Nuk merr as emrin tënd, as ndonjë të dhënë tjetër për ty. ****** KONTROLLO NËSE NEVOJITET MARRËVESHJE PËR PËRPUNIMIN E TË DHËNAVE DHE BAZË PËR TRANSFERIN JASHTË BE-SË (SHBA) ******',
                         '****** EMRI I KOMPANISË SË HOSTIMIT KU PUNON FAQJA DHE KU RUHEN TË DHËNAT ******',
                         'Organet shtetërore, kur këtë e kërkon ligji.',
                         'Nuk i shesim të dhënat e tua dhe nuk i përdorim për reklamim. ****** KONFIRMO QË KJO ËSHTË E VËRTETË ******',
