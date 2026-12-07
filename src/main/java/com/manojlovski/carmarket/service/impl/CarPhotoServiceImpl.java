@@ -5,6 +5,7 @@ import com.manojlovski.carmarket.config.exception.ForbiddenException;
 import com.manojlovski.carmarket.config.exception.NotFoundException;
 import com.manojlovski.carmarket.config.security.context.SecurityContext;
 import com.manojlovski.carmarket.images.ImageFiles;
+import com.manojlovski.carmarket.images.PhotoChecks;
 import com.manojlovski.carmarket.model.Car;
 import com.manojlovski.carmarket.model.CarPhoto;
 import com.manojlovski.carmarket.model.Customer;
@@ -20,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -41,6 +43,7 @@ public class CarPhotoServiceImpl implements CarPhotoService {
     private final CarPhotoRepository carPhotoRepository;
     private final SecurityContext securityContext;
     private final ImageFiles imageFiles;
+    private final PhotoChecks photoChecks;
 
     // Adds the photos after the car's existing ones. If any file is rejected, none of them are saved.
     @Override
@@ -84,11 +87,8 @@ public class CarPhotoServiceImpl implements CarPhotoService {
             throw new ConflictException("A car can have at most " + MAX_PHOTOS_PER_CAR + " photos");
         }
 
-        int sortOrder = carPhotoRepository.findLastSortOrder(car.getId());
-        if (!removed.isEmpty()) {
-            deleteFilesOf(carPhotoRepository.findRefsByIds(removed));
-            carPhotoRepository.deleteAllByIdInBatch(removed);
-        }
+        // Every new file is read and checked before anything is stored
+        List<NewPhoto> photos = new ArrayList<>();
         for (MultipartFile file : added) {
             byte[] data = readBytes(file);
             if (data.length > MAX_PHOTO_MEGABYTES * 1024 * 1024) {
@@ -100,13 +100,31 @@ public class CarPhotoServiceImpl implements CarPhotoService {
                 throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
                         "Only JPEG, PNG or WebP images are allowed");
             }
+            photos.add(new NewPhoto(data, contentType, PhotoThumbnails.create(data)));
+        }
+        List<String> findings = photoChecks.checkPhotos(car, photos.stream().map(NewPhoto::picture).toList());
 
+        int sortOrder = carPhotoRepository.findLastSortOrder(car.getId());
+        if (!removed.isEmpty()) {
+            deleteFilesOf(carPhotoRepository.findRefsByIds(removed));
+            carPhotoRepository.deleteAllByIdInBatch(removed);
+        }
+        for (NewPhoto newPhoto : photos) {
             CarPhoto photo = new CarPhoto();
             photo.setCar(car);
-            photo.setContentType(contentType);
+            photo.setContentType(newPhoto.contentType());
             photo.setSortOrder(++sortOrder);
-            storeFiles(photo, data);
+            storeFiles(photo, newPhoto);
             carPhotoRepository.save(photo);
+        }
+        photoChecks.reportCar(car, findings);
+    }
+
+    // An uploaded photo, read and checked, with its thumbnail (empty when the photo is small enough already)
+    private record NewPhoto(byte[] data, String contentType, byte[] thumbnail) {
+        PhotoChecks.Picture picture() {
+            return thumbnail.length > 0 ? new PhotoChecks.Picture(thumbnail, "image/jpeg")
+                    : new PhotoChecks.Picture(data, contentType);
         }
     }
 
@@ -145,15 +163,14 @@ public class CarPhotoServiceImpl implements CarPhotoService {
 
     // The photo and its thumbnail (made now: browsers load it straight from the storage, so it can't be made
     // the first time it is asked for). Deleted again if the photo isn't saved after all.
-    private void storeFiles(CarPhoto photo, byte[] data) {
+    private void storeFiles(CarPhoto photo, NewPhoto newPhoto) {
         String carId = photo.getCar().getId();
         String name = UUID.randomUUID().toString();
         photo.setStorageKey(ImageFiles.photoKey(carId, name, photo.getContentType()));
-        imageFiles.store(photo.getStorageKey(), data, photo.getContentType());
-        byte[] thumbnail = PhotoThumbnails.create(data);
-        if (thumbnail.length > 0) {
+        imageFiles.store(photo.getStorageKey(), newPhoto.data(), photo.getContentType());
+        if (newPhoto.thumbnail().length > 0) {
             photo.setThumbnailKey(ImageFiles.thumbnailKey(carId, name));
-            imageFiles.store(photo.getThumbnailKey(), thumbnail, "image/jpeg");
+            imageFiles.store(photo.getThumbnailKey(), newPhoto.thumbnail(), "image/jpeg");
         }
     }
 

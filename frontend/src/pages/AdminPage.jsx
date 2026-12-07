@@ -463,7 +463,9 @@ function ReportsTab({onChange}) {
                                     <dl className="report-facts">
                                         <dt>{t('admin.reportFrom')}</dt>
                                         <dd>
-                                            <ReportAccount username={report.reporterUsername} email={report.reporterEmail}/>
+                                            {report.reason === 'PHOTO_CHECK' || report.reason === 'PHOTO_REFUSED'
+                                                ? <span className="muted">{t('admin.reportByPhotoCheck')}</span>
+                                                : <ReportAccount username={report.reporterUsername} email={report.reporterEmail}/>}
                                         </dd>
                                         <dt>{t('admin.reportAbout')}</dt>
                                         <dd>

@@ -187,6 +187,8 @@ export const TRANSLATIONS = {
         'report.reason.SPAM': 'Spam or duplicate listing',
         'report.reason.SOLD': 'Already sold or not available',
         'report.reason.OTHER': 'Something else',
+        'report.reason.PHOTO_CHECK': 'Automatic photo check',
+        'report.reason.PHOTO_REFUSED': 'Refused photo',
         'report.description': 'What is wrong',
         'report.descriptionHint': 'Optional, but details help the admin decide.',
         'report.descriptionNeeded': 'Describe the problem in a few words.',
@@ -412,6 +414,7 @@ export const TRANSLATIONS = {
         'admin.reportWholeSeller': 'The seller as a whole, not one listing',
         'admin.reportCarDeleted': '{car} (deleted since)',
         'admin.reportDeletedAccount': 'Deleted account',
+        'admin.reportByPhotoCheck': 'The automatic photo check',
         'admin.reportResolvedBy': 'Resolved by {name} on {date}',
         'admin.reportDismissedBy': 'Dismissed by {name} on {date}',
         'admin.resolve': 'Resolve',
@@ -666,6 +669,8 @@ export const TRANSLATIONS = {
         'report.reason.SPAM': 'Спам или дупликат оглас',
         'report.reason.SOLD': 'Веќе продаден или недостапен',
         'report.reason.OTHER': 'Нешто друго',
+        'report.reason.PHOTO_CHECK': 'Автоматска проверка на фотографии',
+        'report.reason.PHOTO_REFUSED': 'Одбиена фотографија',
         'report.description': 'Што не е во ред',
         'report.descriptionHint': 'Не е задолжително, но деталите му помагаат на админот.',
         'report.descriptionNeeded': 'Опиши го проблемот со неколку зборови.',
@@ -891,6 +896,7 @@ export const TRANSLATIONS = {
         'admin.reportWholeSeller': 'Продавачот во целина, не еден оглас',
         'admin.reportCarDeleted': '{car} (во меѓувреме избришан)',
         'admin.reportDeletedAccount': 'Избришана сметка',
+        'admin.reportByPhotoCheck': 'Автоматската проверка на фотографии',
         'admin.reportResolvedBy': 'Решена од {name} на {date}',
         'admin.reportDismissedBy': 'Отфрлена од {name} на {date}',
         'admin.resolve': 'Решено',
@@ -1145,6 +1151,8 @@ export const TRANSLATIONS = {
         'report.reason.SPAM': 'Spam ose shpallje e dyfishtë',
         'report.reason.SOLD': 'E shitur tashmë ose jo e disponueshme',
         'report.reason.OTHER': 'Diçka tjetër',
+        'report.reason.PHOTO_CHECK': 'Kontroll automatik i fotove',
+        'report.reason.PHOTO_REFUSED': 'Foto e refuzuar',
         'report.description': 'Çfarë nuk shkon',
         'report.descriptionHint': 'Opsionale, por detajet e ndihmojnë administratorin të vendosë.',
         'report.descriptionNeeded': 'Përshkruaje problemin me pak fjalë.',
@@ -1371,6 +1379,7 @@ export const TRANSLATIONS = {
         'admin.reportWholeSeller': 'Shitësi në tërësi, jo një shpallje',
         'admin.reportCarDeleted': '{car} (e fshirë ndërkohë)',
         'admin.reportDeletedAccount': 'Llogari e fshirë',
+        'admin.reportByPhotoCheck': 'Kontrolli automatik i fotove',
         'admin.reportResolvedBy': 'Zgjidhur nga {name} më {date}',
         'admin.reportDismissedBy': 'Refuzuar nga {name} më {date}',
         'admin.resolve': 'Zgjidhur',
@@ -1456,6 +1465,9 @@ export const COLOR_NAMES = {
 
 // The API answers in English. These patterns turn its messages into Macedonian (MK_) and Albanian (SQ_).
 export const MK_API_MESSAGES = [
+    [/^New photo (\d+) isn't allowed: it may show sexual or violent content$/, 'Новата фотографија бр. $1 не е дозволена: можно е да има сексуална или насилна содржина.'],
+    [/^This logo isn't allowed: it may show sexual or violent content$/, 'Ова лого не е дозволено: можно е да има сексуална или насилна содржина.'],
+    [/^Choose another reason$/, 'Избери друга причина.'],
     [/^Accept the Terms of Use and the Privacy Policy to sign up$/, 'За да се регистрираш, прифати ги Условите за користење и Политиката за приватност.'],
     [/^Your current password is wrong$/, 'Сегашната лозинка не е точна.'],
     [/^Username (.+) is already taken$/, 'Корисничкото име $1 е зафатено.'],
@@ -1518,6 +1530,9 @@ export const MK_VALIDATION_MESSAGES = [
 ];
 
 export const SQ_API_MESSAGES = [
+    [/^New photo (\d+) isn't allowed: it may show sexual or violent content$/, 'Fotoja e re nr. $1 nuk lejohet: mund të ketë përmbajtje seksuale ose të dhunshme.'],
+    [/^This logo isn't allowed: it may show sexual or violent content$/, 'Ky logo nuk lejohet: mund të ketë përmbajtje seksuale ose të dhunshme.'],
+    [/^Choose another reason$/, 'Zgjidh një arsye tjetër.'],
     [/^Your current password is wrong$/, 'Fjalëkalimi aktual nuk është i saktë.'],
     [/^Too many failed logins\. Try again in 1 minute\.$/, 'Shumë përpjekje të gabuara për kyçje. Provo përsëri pas 1 minute.'],
     [/^Too many failed logins\. Try again in (\d+) minutes\.$/, 'Shumë përpjekje të gabuara për kyçje. Provo përsëri pas $1 minutash.'],

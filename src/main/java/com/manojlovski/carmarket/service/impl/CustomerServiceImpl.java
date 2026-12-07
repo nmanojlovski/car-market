@@ -7,6 +7,7 @@ import com.manojlovski.carmarket.config.security.context.SecurityContext;
 import com.manojlovski.carmarket.dto.request.CustomerRequest;
 import com.manojlovski.carmarket.dto.response.CustomerResponse;
 import com.manojlovski.carmarket.images.ImageFiles;
+import com.manojlovski.carmarket.images.PhotoChecks;
 import com.manojlovski.carmarket.model.Account;
 import com.manojlovski.carmarket.model.Customer;
 import com.manojlovski.carmarket.model.enums.SellerType;
@@ -49,6 +50,7 @@ public class CustomerServiceImpl implements CustomerService {
     private final CarPhotoService carPhotoService;
     private final ImageFiles imageFiles;
     private final SellerLogos sellerLogos;
+    private final PhotoChecks photoChecks;
 
     @Override
     @Transactional
@@ -112,6 +114,8 @@ public class CustomerServiceImpl implements CustomerService {
         if (contentType == null) {
             throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Only JPEG, PNG or WebP images are allowed");
         }
+
+        photoChecks.checkLogo(customer, new PhotoChecks.Picture(data, contentType));
 
         String key = ImageFiles.logoKey(id, contentType);
         imageFiles.store(key, data, contentType);

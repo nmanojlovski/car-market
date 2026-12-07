@@ -40,6 +40,9 @@ public class ReportServiceImpl implements ReportService {
     @Transactional
     public ReportResponse createReport(ReportRequest request) {
         securityContext.requireVerifiedEmail();
+        if (request.getReason() == ReportReason.PHOTO_CHECK || request.getReason() == ReportReason.PHOTO_REFUSED) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose another reason");
+        }
         boolean aboutCar = StringUtils.hasText(request.getCarId());
         if (aboutCar == StringUtils.hasText(request.getSellerId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Report either a car or a seller");
