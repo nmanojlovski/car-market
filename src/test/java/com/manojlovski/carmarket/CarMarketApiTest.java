@@ -1,6 +1,7 @@
 package com.manojlovski.carmarket;
 
 import com.manojlovski.carmarket.dto.response.AccountResponse;
+import com.manojlovski.carmarket.dto.response.CarPhotoResponse;
 import com.manojlovski.carmarket.dto.response.CarResponse;
 import com.manojlovski.carmarket.dto.response.CustomerResponse;
 import com.manojlovski.carmarket.model.Account;
@@ -38,6 +39,7 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
+import static org.springframework.http.HttpStatus.MOVED_PERMANENTLY;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.HttpStatus.OK;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
@@ -497,23 +499,45 @@ class CarMarketApiTest extends IntegrationTest {
         List<String> photoIds = uploaded.getBody().getPhotoIds();
         assertThat(photoIds).as("the one it was listed with, then the two new ones").hasSize(3);
 
-        ResponseEntity<byte[]> photo = rest.getForEntity("/api/photos/" + photoIds.get(0), byte[].class);
+        List<CarPhotoResponse> photos = uploaded.getBody().getPhotos();
+        assertThat(photos).extracting(CarPhotoResponse::id).containsExactlyElementsOf(photoIds);
+
+        ResponseEntity<byte[]> photo = image(photos.get(0).url());
         assertThat(photo.getStatusCode()).isEqualTo(OK);
         assertThat(photo.getHeaders().getContentType()).isEqualTo(MediaType.IMAGE_JPEG);
+        assertThat(photo.getHeaders().getCacheControl()).contains("max-age=31536000");
         assertThat(photo.getBody()).isEqualTo(JPEG);
-        assertThat(rest.getForObject("/api/photos/" + photoIds.get(1), byte[].class)).isEqualTo(PNG);
+        assertThat(image(photos.get(1).url()).getBody()).isEqualTo(PNG);
         assertThat(rest.getForObject("/api/cars/" + carId, CarResponse.class).getPhotoIds())
                 .containsExactlyElementsOf(photoIds);
 
         assertThat(send(alice, DELETE, "/api/cars/" + carId + "/photos/" + photoIds.get(0), null)).isEqualTo(OK);
         assertThat(rest.getForObject("/api/cars/" + carId, CarResponse.class).getPhotoIds())
                 .containsExactly(photoIds.get(1), photoIds.get(2));
-        assertThat(rest.getForEntity("/api/photos/" + photoIds.get(0), String.class).getStatusCode())
-                .isEqualTo(NOT_FOUND);
+        assertThat(stored(photos.get(0).url())).as("its file is deleted too").isFalse();
+        assertThat(stored(photos.get(1).url())).isTrue();
 
         assertThat(send(alice, DELETE, "/api/cars/" + carId, null)).isEqualTo(OK);
-        assertThat(rest.getForEntity("/api/photos/" + photoIds.get(1), String.class).getStatusCode())
-                .as("deleted along with the car").isEqualTo(NOT_FOUND);
+        assertThat(photos.subList(1, 3)).as("deleted along with the car")
+                .allSatisfy(deleted -> assertThat(stored(deleted.url())).isFalse());
+    }
+
+    // Photos used to be served at /api/photos/{id}; links to that address still lead to them
+    @Test
+    void theOldPhotoAddressesLeadToTheFiles() {
+        User alice = signUp();
+        createCustomer(alice);
+        CarResponse car = rest.getForObject("/api/cars/" + createCar(alice, new BigDecimal("9000.00")), CarResponse.class);
+        CarPhotoResponse photo = car.getPhotos().getFirst();
+
+        assertThat(noRedirects().getForEntity("/api/photos/" + photo.id(), String.class))
+                .satisfies(response -> {
+                    assertThat(response.getStatusCode()).isEqualTo(MOVED_PERMANENTLY);
+                    assertThat(response.getHeaders().getLocation()).hasToString(photo.url());
+                });
+        assertThat(noRedirects().getForEntity("/api/photos/" + photo.id() + "/thumbnail", String.class)
+                .getHeaders().getLocation()).hasToString(photo.thumbnailUrl());
+        assertThat(rest.getForEntity("/api/photos/no-such-photo", String.class).getStatusCode()).isEqualTo(NOT_FOUND);
     }
 
     @Test
@@ -541,7 +565,7 @@ class CarMarketApiTest extends IntegrationTest {
         CarResponse car = as(alice).getForObject(carUrl, CarResponse.class);
         assertThat(car.getPrice()).isEqualByComparingTo("8500.00");
         assertThat(car.getPhotoIds()).hasSize(1).doesNotContain(onlyPhoto);
-        assertThat(rest.getForObject("/api/photos/" + car.getPhotoIds().getFirst(), byte[].class)).isEqualTo(PNG);
+        assertThat(image(car.getPhotos().getFirst().url()).getBody()).isEqualTo(PNG);
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.manojlovski.carmarket.model.enums.Role;
 import com.manojlovski.carmarket.repository.AccountRepository;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.core.io.ByteArrayResource;
@@ -26,6 +27,8 @@ import org.springframework.util.MultiValueMap;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
@@ -77,11 +80,23 @@ public abstract class IntegrationTest {
     protected static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0, 0, 13};
     protected static final byte[] WEBP = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P'};
 
+    // Photos and logos go to a throwaway folder (LocalImageStorage), as they would locally without R2
+    protected static final Path IMAGES = createImagesFolder();
+
     @DynamicPropertySource
     static void useEmbeddedPostgres(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", () -> POSTGRES.getJdbcUrl("postgres", "postgres"));
         registry.add("spring.datasource.username", () -> "postgres");
         registry.add("spring.datasource.password", () -> "");
+        registry.add("app.images.folder", IMAGES::toString);
+    }
+
+    private static Path createImagesFolder() {
+        try {
+            return Files.createTempDirectory("car-market-images");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static EmbeddedPostgres startPostgres() {
@@ -208,6 +223,21 @@ public abstract class IntegrationTest {
         // Accounts from before email confirmation count as confirmed (migration V10)
         account.setEmailVerified(true);
         return accountRepository.save(account);
+    }
+
+    // A stored image as a visitor's browser would load it, from the address the API gave for it
+    protected ResponseEntity<byte[]> image(String url) {
+        return rest.getForEntity(url, byte[].class);
+    }
+
+    // For checking where an address sends the browser, rather than following it
+    protected TestRestTemplate noRedirects() {
+        return rest.withRequestFactorySettings(settings -> settings.withRedirects(ClientHttpRequestFactorySettings.Redirects.DONT_FOLLOW));
+    }
+
+    // Whether a stored image's file is still there
+    protected static boolean stored(String url) {
+        return Files.exists(IMAGES.resolve(url.substring("/images/".length())));
     }
 
     protected ResponseEntity<CarResponse> uploadPhotos(User user, String carId, byte[]... images) {

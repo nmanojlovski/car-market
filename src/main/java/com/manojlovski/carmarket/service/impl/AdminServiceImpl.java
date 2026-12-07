@@ -10,8 +10,10 @@ import com.manojlovski.carmarket.dto.request.CarSearchRequest;
 import com.manojlovski.carmarket.dto.response.AdminAccountResponse;
 import com.manojlovski.carmarket.dto.response.AdminReportResponse;
 import com.manojlovski.carmarket.dto.response.AdminStatsResponse;
+import com.manojlovski.carmarket.dto.response.CarPhotoResponse;
 import com.manojlovski.carmarket.dto.response.CarResponse;
 import com.manojlovski.carmarket.dto.response.PageResponse;
+import com.manojlovski.carmarket.images.ImageFiles;
 import com.manojlovski.carmarket.model.Account;
 import com.manojlovski.carmarket.model.Car;
 import com.manojlovski.carmarket.model.Customer;
@@ -52,6 +54,7 @@ public class AdminServiceImpl implements AdminService {
 
     private final AccountRepository accountRepository;
     private final CustomerRepository customerRepository;
+    private final ImageFiles imageFiles;
     private final CarRepository carRepository;
     private final CarService carService;
     private final CarPhotoService carPhotoService;
@@ -159,9 +162,9 @@ public class AdminServiceImpl implements AdminService {
         Page<Report> reports = "ALL".equalsIgnoreCase(status)
                 ? reportRepository.findAllByOrderByCreatedAtDescIdAsc(pageRequest)
                 : reportRepository.findByStatusOrderByCreatedAtDescIdAsc(parseStatus(status), pageRequest);
-        Map<String, List<String>> photoIds = photoIdsByCar(reports.getContent());
+        Map<String, List<CarPhotoResponse>> photos = photosByCar(reports.getContent());
         List<AdminReportResponse> items = reports.getContent().stream()
-                .map(report -> mapReport(report, photoIds))
+                .map(report -> mapReport(report, photos))
                 .toList();
         return PageResponse.of(items, search.getPage(), search.pageSize(), reports.getTotalElements());
     }
@@ -196,7 +199,7 @@ public class AdminServiceImpl implements AdminService {
         log.info("admin {} {} report {} (account {} reported account {})", adminName(),
                 status == ReportStatus.RESOLVED ? "resolved" : "dismissed", id,
                 report.getReporter() != null ? report.getReporter().getId() : "(deleted)", report.getReportedAccount().getId());
-        return mapReport(report, photoIdsByCar(List.of(report)));
+        return mapReport(report, photosByCar(List.of(report)));
     }
 
     private static ReportStatus parseStatus(String status) {
@@ -208,18 +211,18 @@ public class AdminServiceImpl implements AdminService {
     }
 
     // The photos of the reported cars, with one query, so an admin can remove one from the report itself
-    private Map<String, List<String>> photoIdsByCar(List<Report> reports) {
+    private Map<String, List<CarPhotoResponse>> photosByCar(List<Report> reports) {
         List<String> carIds = reports.stream().map(Report::getCar).filter(Objects::nonNull).map(Car::getId).distinct().toList();
-        Map<String, List<String>> photoIds = new HashMap<>();
+        Map<String, List<CarPhotoResponse>> photos = new HashMap<>();
         if (!carIds.isEmpty()) {
             for (CarPhotoRepository.PhotoRef photo : carPhotoRepository.findRefsByCarIds(carIds)) {
-                photoIds.computeIfAbsent(photo.getCarId(), carId -> new ArrayList<>()).add(photo.getId());
+                photos.computeIfAbsent(photo.getCarId(), carId -> new ArrayList<>()).add(CarPhotoResponse.of(photo, imageFiles));
             }
         }
-        return photoIds;
+        return photos;
     }
 
-    private static AdminReportResponse mapReport(Report report, Map<String, List<String>> photoIds) {
+    private static AdminReportResponse mapReport(Report report, Map<String, List<CarPhotoResponse>> photos) {
         AdminReportResponse response = new AdminReportResponse();
         response.setId(report.getId());
         response.setReason(report.getReason());
@@ -245,7 +248,9 @@ public class AdminServiceImpl implements AdminService {
         response.setCarTitle(report.getCarTitle());
         if (report.getCar() != null) {
             response.setCarId(report.getCar().getId());
-            response.setCarPhotoIds(photoIds.getOrDefault(report.getCar().getId(), List.of()));
+            List<CarPhotoResponse> carPhotos = photos.getOrDefault(report.getCar().getId(), List.of());
+            response.setCarPhotos(carPhotos);
+            response.setCarPhotoIds(carPhotos.stream().map(CarPhotoResponse::id).toList());
         }
         if (report.getHandledBy() != null) {
             response.setHandledByUsername(report.getHandledBy().getUsername());

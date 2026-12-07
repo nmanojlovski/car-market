@@ -4,8 +4,10 @@ import com.manojlovski.carmarket.config.exception.ConflictException;
 import com.manojlovski.carmarket.config.exception.ForbiddenException;
 import com.manojlovski.carmarket.config.exception.NotFoundException;
 import com.manojlovski.carmarket.config.security.context.SecurityContext;
+import com.manojlovski.carmarket.images.ImageFiles;
 import com.manojlovski.carmarket.model.Car;
 import com.manojlovski.carmarket.model.CarPhoto;
+import com.manojlovski.carmarket.model.Customer;
 import com.manojlovski.carmarket.repository.CarPhotoRepository;
 import com.manojlovski.carmarket.repository.CarRepository;
 import com.manojlovski.carmarket.service.CarPhotoService;
@@ -18,7 +20,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -34,6 +40,7 @@ public class CarPhotoServiceImpl implements CarPhotoService {
     private final CarRepository carRepository;
     private final CarPhotoRepository carPhotoRepository;
     private final SecurityContext securityContext;
+    private final ImageFiles imageFiles;
 
     // Adds the photos after the car's existing ones. If any file is rejected, none of them are saved.
     @Override
@@ -79,6 +86,7 @@ public class CarPhotoServiceImpl implements CarPhotoService {
 
         int sortOrder = carPhotoRepository.findLastSortOrder(car.getId());
         if (!removed.isEmpty()) {
+            deleteFilesOf(carPhotoRepository.findRefsByIds(removed));
             carPhotoRepository.deleteAllByIdInBatch(removed);
         }
         for (MultipartFile file : added) {
@@ -96,9 +104,8 @@ public class CarPhotoServiceImpl implements CarPhotoService {
             CarPhoto photo = new CarPhoto();
             photo.setCar(car);
             photo.setContentType(contentType);
-            photo.setData(data);
-            photo.setThumbnail(PhotoThumbnails.create(data));
             photo.setSortOrder(++sortOrder);
+            storeFiles(photo, data);
             carPhotoRepository.save(photo);
         }
     }
@@ -110,6 +117,7 @@ public class CarPhotoServiceImpl implements CarPhotoService {
         if (carPhotoRepository.findIdsOfCar(car.getId(), List.of(photoId)).isEmpty()) {
             throw new NotFoundException("Photo with the id: " + photoId + " not found");
         }
+        deleteFilesOf(carPhotoRepository.findRefsByIds(List.of(photoId)));
         carPhotoRepository.deleteAllByIdInBatch(List.of(photoId));
     }
 
@@ -122,24 +130,37 @@ public class CarPhotoServiceImpl implements CarPhotoService {
 
     @Override
     @Transactional
-    public PhotoFile getThumbnail(String photoId) {
-        // Usually the thumbnail is there, and the photo itself (up to 5 MB) needn't be read at all
-        byte[] stored = carPhotoRepository.findThumbnailById(photoId)
-                .orElseThrow(() -> new NotFoundException("Photo with the id: " + photoId + " not found"))
-                .getThumbnail();
-        if (stored != null && stored.length > 0) {
-            return new PhotoFile(stored, "image/jpeg");
+    public void deleteFilesOfCars(Collection<String> carIds) {
+        if (!carIds.isEmpty()) {
+            deleteFilesOf(carPhotoRepository.findRefsByCarIds(carIds));
         }
-        CarPhoto photo = carPhotoRepository.findById(photoId)
-                .orElseThrow(() -> new NotFoundException("Photo with the id: " + photoId + " not found"));
-        if (photo.getThumbnail() == null) {
-            // Two visitors asking at once both make it and save the same thing, which does no harm
-            photo.setThumbnail(PhotoThumbnails.create(photo.getData()));
+    }
+
+    @Override
+    @Transactional
+    public void deleteFilesOfSeller(Customer customer) {
+        deleteFilesOf(carPhotoRepository.findRefsByCustomerId(customer.getId()));
+        imageFiles.deleteAfterCommit(Collections.singletonList(customer.getLogoKey()));
+    }
+
+    // The photo and its thumbnail (made now: browsers load it straight from the storage, so it can't be made
+    // the first time it is asked for). Deleted again if the photo isn't saved after all.
+    private void storeFiles(CarPhoto photo, byte[] data) {
+        String carId = photo.getCar().getId();
+        String name = UUID.randomUUID().toString();
+        photo.setStorageKey(ImageFiles.photoKey(carId, name, photo.getContentType()));
+        imageFiles.store(photo.getStorageKey(), data, photo.getContentType());
+        byte[] thumbnail = PhotoThumbnails.create(data);
+        if (thumbnail.length > 0) {
+            photo.setThumbnailKey(ImageFiles.thumbnailKey(carId, name));
+            imageFiles.store(photo.getThumbnailKey(), thumbnail, "image/jpeg");
         }
-        byte[] thumbnail = photo.getThumbnail();
-        return thumbnail.length == 0
-                ? new PhotoFile(photo.getData(), photo.getContentType())
-                : new PhotoFile(thumbnail, "image/jpeg");
+    }
+
+    private void deleteFilesOf(Collection<CarPhotoRepository.PhotoRef> photos) {
+        imageFiles.deleteAfterCommit(photos.stream()
+                .flatMap(photo -> Stream.of(photo.getStorageKey(), photo.getThumbnailKey()))
+                .toList());
     }
 
     private Car findOwnCar(String carId) {

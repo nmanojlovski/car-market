@@ -78,6 +78,10 @@ The source is in `frontend/`:
 Anyone can browse and search the cars and open a car's page; listing and changing cars needs an account.
 The cars page shows the search box and the municipality filter, with the other filters behind "More filters"
 and the sort order above the results.
+Every price (on the cards, a car's page, the listing form's preview and the admin page) shows, under it in
+smaller grey type, about the same amount in the other currency: "9.000 €" over "≈ 553.500 ден.", and the
+other way round. It uses the same 61.5 denars per euro as the price filter (`MKD_PER_EUR` in
+`src/constants.js`, `Currency.java` on the backend) and rounds to whole euros or denars.
 Search filters are kept in the address (for example `/cars?brand=Audi&maxPrice=20000`), so a search can be
 bookmarked or shared.
 
@@ -138,17 +142,51 @@ Photos are made smaller twice, so the market loads fast:
 - **When uploading on the web page,** the browser redraws each photo at most 1600 pixels on its longest side and
   saves it as a JPEG (`frontend/src/photos.js`), usually 150-400 KB.
 - **For the lists,** the server keeps a second, small JPEG of each photo (at most 640 pixels on the longest side,
-  usually 30-60 KB), served at `GET /api/photos/{id}/thumbnail`. The car cards, the little pictures under a car's
-  big photo, the photo tiles in the listing form and the admin lists use it; the big photo on a car's page, and
-  the preview that Viber and Facebook show, use the full one. The thumbnail is made when a photo is uploaded, and
-  for photos from before this existed, the first time someone asks for it. Migration `V14__add_photo_thumbnails.sql`.
-- A photo that is small already (or one Java can't read, such as WebP) is served as it is instead: the thumbnail
-  address always works. A picture with more than 40 million pixels is not opened at all, since a small file can
-  hold a huge picture and opening it could use all the server's memory.
+  usually 30-60 KB), each photo's `thumbnailUrl` (see [Photos and logos](#photos-and-logos)). The car cards, the
+  little pictures under a car's big photo, the photo tiles in the listing form and the admin lists use it; the big
+  photo on a car's page, and the preview that Viber and Facebook show, use the full one (`url`). The thumbnail is
+  made when a photo is uploaded.
+- For a photo that is small already (or one Java can't read, such as WebP), `thumbnailUrl` is the photo itself.
+  A picture with more than 40 million pixels is not opened at all, since a small file can hold a huge picture
+  and opening it could use all the server's memory.
 
 Photos sent straight to the API (not through the web page) are not shrunk, only limited to 5 MB each; their
 thumbnails are made as above. A photo whose orientation is only in its EXIF tag, not in its pixels, may have a
 thumbnail that is turned differently from the photo.
+
+## Photos and logos
+
+Car photos, their thumbnails and company logos are files, not database rows: the database only keeps where each
+one is (its key, such as `cars/{carId}/{name}.jpg`), and browsers load them from there, not through the API.
+
+- **In production: Cloudflare R2.** Set all five: `R2_ENDPOINT` (`https://<account id>.r2.cloudflarestorage.com`),
+  `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (an API token allowed to read and write only this bucket),
+  `R2_BUCKET` and `R2_PUBLIC_URL`, the bucket's public address (its custom domain, e.g. `https://photos.mycars.mk`;
+  R2's `r2.dev` address is rate-limited and only for trying things). Setting some but not all stops the app from
+  starting.
+- **Otherwise: a folder,** `.local-images` (or `IMAGES_FOLDER`), served by the app at `/images/...`. That is how
+  it runs locally and in the tests, with nothing to set up. Not for Render, whose disk is wiped with every deploy.
+
+How it works (`com.manojlovski.carmarket.images`):
+
+- Uploads still go through the API, which checks each file is a real JPEG, PNG or WebP, makes the thumbnail and
+  stores both. Every file gets a new key and never changes, so it is served with `Cache-Control: public,
+  max-age=31536000, s-maxage=86400, immutable`: browsers keep it a year, Cloudflare's own cache a day, so a deleted
+  photo stops being served within a day.
+- The storage isn't part of a database transaction, so `ImageFiles` keeps the two in step: a file is stored right
+  away and deleted again if the change is then refused; a file is deleted only once the delete has been saved.
+  Deleting a photo, a car, a seller profile or an account deletes their files too.
+- `ImageCleanup` deletes, once a day, any file no photo or logo points to that is older than a day (left behind if
+  the app stopped halfway, or the storage couldn't be reached to delete it).
+- Each car comes with `photos`: `id`, `url` and `thumbnailUrl` for each, in display order. Logos are `logoUrl` on a
+  seller profile and `sellerLogoUrl` on a car.
+- The addresses used before, `/api/photos/{id}`, `/api/photos/{id}/thumbnail` and `/api/customers/{id}/logo`,
+  still work for links already shared: they send the browser on to the file.
+
+Migrations: `V17__add_image_keys.sql` adds the key columns, `CopyImagesToStorage.java` (V18, a Java migration,
+since it needs the storage) copies every image that was in the database into the storage, making the thumbnails
+photos from before thumbnails existed didn't have, and `V19__drop_images_from_database.sql` drops the old columns
+and the `customer_logo` table. Copying them is a one-way move: keep a backup of the database from before.
 
 ## Sharing
 
@@ -321,7 +359,7 @@ Admins aren't emailed about reports: the app only emails people about their own 
 | Method | Path | Who can call it | What it does |
 |---|---|---|---|
 | POST | `/api/reports` | logged-in users | Report `carId` or `sellerId` (one of them) with a `reason` and an optional `description` (required for `OTHER`). Answers 201; 400 for yourself, 404 for a car or seller that doesn't exist, 409 when you already have an open report about it |
-| GET | `/api/admin/reports` | admins | Reports, newest first, one page at a time like the other admin lists. `status` is `OPEN` (the default), `RESOLVED`, `DISMISSED` or `ALL`. Each has the reporter's and reported account's `…AccountId`, `…Username` and `…Email`, the reported account's `reportedRole`, `reportedBlocked`, `reportedCustomerId` and `reportedSellerName`, the car's `carId`, `carTitle` and `carPhotoIds`, and `reason`, `description`, `status`, `createdAt`, `handledByUsername` and `handledAt` |
+| GET | `/api/admin/reports` | admins | Reports, newest first, one page at a time like the other admin lists. `status` is `OPEN` (the default), `RESOLVED`, `DISMISSED` or `ALL`. Each has the reporter's and reported account's `…AccountId`, `…Username` and `…Email`, the reported account's `reportedRole`, `reportedBlocked`, `reportedCustomerId` and `reportedSellerName`, the car's `carId`, `carTitle`, `carPhotos` (like a car's `photos`) and `carPhotoIds`, and `reason`, `description`, `status`, `createdAt`, `handledByUsername` and `handledAt` |
 | PUT | `/api/admin/reports/{id}/resolve` | admins | Mark it resolved |
 | PUT | `/api/admin/reports/{id}/dismiss` | admins | Mark it dismissed |
 | DELETE | `/api/admin/cars/{carId}/photos/{photoId}` | admins | Delete one photo of anyone's listing, even its last one: the listing then shows a drawing until the seller adds a photo |
@@ -399,14 +437,13 @@ both themes. Choosing a picture saves it at once; it can be changed or removed t
 
 Before uploading, the page redraws the picture at most 400 pixels on its longest side as WebP (PNG in a browser
 that can't write WebP), keeping see-through backgrounds; SVG logos work too. The server takes JPEG, PNG or WebP
-of at most 2 MB, checked by their first bytes like car photos, and keeps it in its own table
-(`customer_logo`), so searching cars never loads logos. Only the company itself can change its logo. A profile
+of at most 2 MB, checked by their first bytes like car photos, and keeps it with the photos (see
+[Photos and logos](#photos-and-logos)). Only the company itself can change its logo. A profile
 that stops being a company loses its logo, and a blocked seller's logo is hidden with the rest of its page,
 except from admins.
 
 Responses give the logo's address, `logoUrl` on a seller profile and `sellerLogoUrl` on a car, or `null`
-without one. The address ends in `?v=` and the time the logo last changed, so browsers may keep it for good
-and a new logo gets a new address.
+without one. Every new logo gets a new address, so browsers may keep each one for good.
 
 ## Staying logged in
 
@@ -532,7 +569,7 @@ Basic auth with your username or email and your password, or the web page's logi
 | PUT, DELETE | `/api/customers/{id}` | the profile's owner | Change or delete your profile. Deleting it also deletes your cars |
 | PUT | `/api/customers/{id}/logo` | the profile's owner, a company | Add or replace the company's logo: multipart form data with the picture in a part named `file` (JPEG, PNG or WebP, at most 2 MB). Answers the profile, with its new `logoUrl`. Not a company: 409 |
 | DELETE | `/api/customers/{id}/logo` | the profile's owner | Remove the logo. Answers the profile |
-| GET | `/api/customers/{id}/logo` | anyone | The logo itself (see [Company logos](#company-logos)) |
+| GET | `/api/customers/{id}/logo` | anyone | Sends the browser on (302) to the current logo's file; 404 without one (see [Photos and logos](#photos-and-logos)) |
 | GET | `/api/cars` | anyone | Cars for sale, one page at a time, newest first; filter, sort and page with the query parameters below |
 | GET | `/api/cars/{id}` | anyone | One car |
 | POST | `/api/cars` | users with a seller profile | List a car with its photos: multipart form data with the car's fields (below) as JSON in a part named `car`, and one part named `files` per photo (at least one) |
@@ -540,14 +577,15 @@ Basic auth with your username or email and your password, or the web page's logi
 | DELETE | `/api/cars/{id}` | the car's seller | Delete your listing and its photos |
 | POST | `/api/cars/{id}/photos` | the car's seller | Add photos: multipart form data, one part named `files` per photo |
 | DELETE | `/api/cars/{id}/photos/{photoId}` | the car's seller | Remove a photo (not the car's last one) |
-| GET | `/api/photos/{photoId}` | anyone | The photo itself |
+| GET | `/api/photos/{photoId}` | anyone | Sends the browser on (301) to the photo's file; `/api/photos/{photoId}/thumbnail` to its thumbnail's (see [Photos and logos](#photos-and-logos)) |
 
 **Car fields:** `brand`, `model`, `color`, `year`, `price`, `currency` (`EUR` or `MKD`), `mileage` (km),
 `fuelType` (`PETROL`, `DIESEL`, `HYBRID`, `ELECTRIC` or `LPG`), `transmission` (`MANUAL` or `AUTOMATIC`) and
 `municipality` (where the car is sold: one of the 80 municipalities of Macedonia, such as `CENTAR`,
 `BITOLA` or `OHRID`; the full list is in `Municipality.java`) are required; `engineSize` (cm³), `power` (hp)
 and `description` are optional. Responses also include
-`photoIds`, in display order (the first is the cover photo), the seller's `customerId`, `sellerName`,
+`photos` (`id`, `url` and `thumbnailUrl` of each, see [Photos and logos](#photos-and-logos)) and their `photoIds`,
+in display order (the first is the cover photo), the seller's `customerId`, `sellerName`,
 `sellerType`, `sellerSlug` and `sellerLogoUrl` (see [Company logos](#company-logos)), `highlighted` and `sponsored` (set by admins, see
 [Highlighted and sponsored listings](#highlighted-and-sponsored-listings)), and `slug`: the words in the car page's address (see
 [Addresses and search engines](#addresses-and-search-engines)). A seller profile comes with its `slug` and
@@ -610,6 +648,9 @@ Clients written for the earlier API need these changes:
 - `PUT /api/accounts/{id}` needs `currentPassword`, the account's password as it is now (400 otherwise).
 - New passwords must follow the [password rules](#passwords) (400 otherwise) when signing up, resetting one, or
   changing it with `PUT /api/accounts/{id}`.
+- Photos and logos are loaded from the addresses in `photos` (`url`, `thumbnailUrl`), `logoUrl` and
+  `sellerLogoUrl`. `/api/photos/{id}`, `/api/photos/{id}/thumbnail` and `/api/customers/{id}/logo` answer with a
+  redirect to the file rather than the image itself.
 
 Usernames can no longer contain `@`. Accounts made before that rule keep theirs, and logging in with
 something that contains `@` looks for a matching email first.

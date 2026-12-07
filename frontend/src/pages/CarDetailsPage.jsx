@@ -8,17 +8,17 @@ import {SellerLogo} from '../components/CompanyLogo.jsx';
 import {LoadError, Loading} from '../components/PageParts.jsx';
 import ShareButtons from '../components/ShareButtons.jsx';
 import ReportButton from '../components/ReportButton.jsx';
+import Price from '../components/Price.jsx';
 import {paintFor} from '../constants.js';
 import {useLoad, useTitle} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
 import {carPath, idFromKey, sellerPath, useCanonicalPath} from '../paths.js';
-import {photoUrl, thumbUrl} from '../photos.js';
 import {useSession} from '../session/SessionContext.jsx';
 
 // Big photo with arrows (and the keyboard's left and right keys) plus a row of thumbnails
 function Gallery({car}) {
     const {t} = useLanguage();
-    const photos = car.photoIds ?? [];
+    const photos = car.photos ?? [];
     const [index, setIndex] = useState(0);
     const count = photos.length;
     const go = step => setIndex(current => (current + step + count) % count);
@@ -41,7 +41,7 @@ function Gallery({car}) {
     return (
         <div className="gallery">
             <div className="gallery-main">
-                {count ? <img src={photoUrl(photos[index])} alt={`${car.brand} ${car.model}`}/> : <CarArt color={car.color}/>}
+                {count ? <img src={photos[index].url} alt={`${car.brand} ${car.model}`}/> : <CarArt color={car.color}/>}
                 {count > 1 && (
                     <>
                         <button type="button" className="gallery-nav prev" aria-label={t('details.previous')}
@@ -54,10 +54,10 @@ function Gallery({car}) {
             </div>
             {count > 1 && (
                 <div className="thumbs">
-                    {photos.map((photoId, photoIndex) => (
-                        <button key={photoId} type="button" className={photoIndex === index ? 'active' : ''}
+                    {photos.map((photo, photoIndex) => (
+                        <button key={photo.id} type="button" className={photoIndex === index ? 'active' : ''}
                                 aria-label={`${photoIndex + 1} / ${count}`} onClick={() => setIndex(photoIndex)}>
-                            <img src={thumbUrl(photoId)} alt="" loading="lazy"/>
+                            <img src={photo.thumbnailUrl} alt="" loading="lazy"/>
                         </button>
                     ))}
                 </div>
@@ -80,7 +80,7 @@ function Spec({label, value}) {
 // One car's own page, with all its photos and details. Anyone can open it, and the link can be shared.
 export default function CarDetailsPage() {
     const id = idFromKey(useParams().key);
-    const {t, colorName, formatPrice, formatNumber, formatDate, municipalityName, cityName} = useLanguage();
+    const {t, colorName, formatNumber, formatDate, municipalityName, cityName} = useLanguage();
     const {api, session} = useSession();
 
     const {data, error} = useLoad(async () => {
@@ -117,7 +117,7 @@ export default function CarDetailsPage() {
                         <p className="eyebrow">{car.brand}</p>
                         <h1 className="page-title">{car.model}</h1>
                     </div>
-                    <div className="price details-price">{formatPrice(car.price, car.currency)}</div>
+                    <Price className="details-price" price={car.price} currency={car.currency}/>
                     {car.municipality && (
                         <p className="details-location"><PinIcon/>{municipalityName(car.municipality)}</p>
                     )}

@@ -3,12 +3,12 @@ import {Link, Navigate, NavLink, useParams, useSearchParams} from 'react-router-
 import CarArt from '../components/CarArt.jsx';
 import Pagination, {usePageParam, useStayWithinPages} from '../components/Pagination.jsx';
 import {LoadError, Loading, PageHeader} from '../components/PageParts.jsx';
+import Price from '../components/Price.jsx';
 import {useToast} from '../components/Toast.jsx';
 import {ADMIN_CHANGED} from '../constants.js';
 import {useDebouncedParam, useLoad, useTitle, withParam} from '../hooks.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
 import {carPath, sellerPath} from '../paths.js';
-import {photoUrl, thumbUrl} from '../photos.js';
 import {useSession} from '../session/SessionContext.jsx';
 
 // The three lists, each at its own address so it can be linked to
@@ -110,14 +110,14 @@ function useAdminList(path, names = ['q']) {
 
 // A listing's photos, each with an × that removes it, for a photo an admin finds inappropriate. The last one
 // can go too: the listing then shows a drawing until the seller adds a photo.
-function AdminPhotos({carId, carName, photoIds, onDeleted}) {
+function AdminPhotos({carId, carName, photos, onDeleted}) {
     const {t} = useLanguage();
     const {api} = useSession();
     const toast = useToast();
     const [deletingId, run] = useAdminAction();
 
     function remove(photoId, index) {
-        const confirmKey = photoIds.length === 1 ? 'admin.photoDeleteLastConfirm' : 'admin.photoDeleteConfirm';
+        const confirmKey = photos.length === 1 ? 'admin.photoDeleteLastConfirm' : 'admin.photoDeleteConfirm';
         if (!window.confirm(t(confirmKey, {number: index + 1, car: carName}))) {
             return;
         }
@@ -128,19 +128,19 @@ function AdminPhotos({carId, carName, photoIds, onDeleted}) {
         });
     }
 
-    if (!photoIds.length) {
+    if (!photos.length) {
         return <p className="admin-photos-empty muted">{t('admin.noPhotos')}</p>;
     }
     return (
         <ul className="admin-photos" aria-label={t('admin.photosOf', {car: carName})}>
-            {photoIds.map((photoId, index) => (
-                <li key={photoId} className={deletingId === photoId ? 'deleting' : ''}>
-                    <a href={photoUrl(photoId)} target="_blank" rel="noreferrer" title={t('admin.photoOpen')}>
-                        <img src={thumbUrl(photoId)} alt={t('admin.photoNumber', {number: index + 1})} loading="lazy"/>
+            {photos.map((photo, index) => (
+                <li key={photo.id} className={deletingId === photo.id ? 'deleting' : ''}>
+                    <a href={photo.url} target="_blank" rel="noreferrer" title={t('admin.photoOpen')}>
+                        <img src={photo.thumbnailUrl} alt={t('admin.photoNumber', {number: index + 1})} loading="lazy"/>
                     </a>
                     <button type="button" className="admin-photo-delete" disabled={deletingId !== null}
                             aria-label={t('admin.photoDelete', {number: index + 1})} title={t('admin.photoDelete', {number: index + 1})}
-                            onClick={() => remove(photoId, index)}>
+                            onClick={() => remove(photo.id, index)}>
                         <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none"
                              stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
                             <path d="M6 6l12 12M18 6L6 18"/>
@@ -165,7 +165,7 @@ function PhotosToggle({count, open, onToggle}) {
 // Every listing, blocked sellers' ones too, newest first, each with its photos to look through, switches for
 // an orange card and for sponsoring it, and a button to delete it
 function ListingsTab({onChange}) {
-    const {t, formatPrice, formatDate, formatNumber} = useLanguage();
+    const {t, formatDate, formatNumber} = useLanguage();
     const {api} = useSession();
     const toast = useToast();
     const listTop = useRef(null);
@@ -210,13 +210,13 @@ function ListingsTab({onChange}) {
                 <ul className="admin-list">
                     {data.items.map(car => {
                         const name = `${car.year} ${car.brand} ${car.model}`;
-                        const photoIds = car.photoIds ?? [];
+                        const photos = car.photos ?? [];
                         const photosOpen = openPhotosId === car.id;
                         return (
                             <li key={car.id} className={`admin-row ${car.sellerBlocked ? 'blocked' : ''}`}>
                                 <Link className="admin-thumb" to={carPath(car)} aria-label={`${car.brand} ${car.model}`}>
-                                    {photoIds.length
-                                        ? <img src={thumbUrl(photoIds[0])} alt="" loading="lazy"/>
+                                    {photos.length
+                                        ? <img src={photos[0].thumbnailUrl} alt="" loading="lazy"/>
                                         : <CarArt color={car.color}/>}
                                 </Link>
                                 <div className="admin-row-main">
@@ -226,7 +226,7 @@ function ListingsTab({onChange}) {
                                         {car.highlighted && <span className="badge">{t('admin.highlightedBadge')}</span>}
                                         {car.sponsored && <span className="badge">{t('admin.sponsoredBadge')}</span>}
                                     </span>
-                                    <span className="price admin-price">{formatPrice(car.price, car.currency)}</span>
+                                    <Price className="admin-price" price={car.price} currency={car.currency}/>
                                     <span className="admin-row-meta">
                                         <Link className="seller-link" to={sellerPath(car.customerId, car.sellerSlug)}>{car.sellerName}</Link>
                                         {' · '}
@@ -234,7 +234,7 @@ function ListingsTab({onChange}) {
                                     </span>
                                 </div>
                                 <div className="admin-row-actions">
-                                    <PhotosToggle count={photoIds.length} open={photosOpen}
+                                    <PhotosToggle count={photos.length} open={photosOpen}
                                                   onToggle={() => setOpenPhotosId(photosOpen ? null : car.id)}/>
                                     <button type="button" className="button small secondary toggle"
                                             aria-pressed={car.highlighted} title={t('admin.highlightHint')}
@@ -255,7 +255,7 @@ function ListingsTab({onChange}) {
                                 </div>
                                 {photosOpen && (
                                     <div className="admin-row-extra">
-                                        <AdminPhotos carId={car.id} carName={name} photoIds={photoIds}
+                                        <AdminPhotos carId={car.id} carName={name} photos={photos}
                                                      onDeleted={reload}/>
                                     </div>
                                 )}
@@ -445,7 +445,7 @@ function ReportsTab({onChange}) {
             <>
                 <ul className="admin-list">
                     {data.items.map(report => {
-                        const photoIds = report.carPhotoIds ?? [];
+                        const photos = report.carPhotos ?? [];
                         const photosOpen = openPhotosId === report.id;
                         const busy = busyId === report.id;
                         return (
@@ -507,7 +507,7 @@ function ReportsTab({onChange}) {
                                         </>
                                     )}
                                     {report.carId && (
-                                        <PhotosToggle count={photoIds.length} open={photosOpen}
+                                        <PhotosToggle count={photos.length} open={photosOpen}
                                                       onToggle={() => setOpenPhotosId(photosOpen ? null : report.id)}/>
                                     )}
                                     {report.reportedBlocked ? (
@@ -524,7 +524,7 @@ function ReportsTab({onChange}) {
                                 </div>
                                 {photosOpen && (
                                     <div className="admin-row-extra">
-                                        <AdminPhotos carId={report.carId} carName={report.carTitle} photoIds={photoIds}
+                                        <AdminPhotos carId={report.carId} carName={report.carTitle} photos={photos}
                                                      onDeleted={reload}/>
                                     </div>
                                 )}

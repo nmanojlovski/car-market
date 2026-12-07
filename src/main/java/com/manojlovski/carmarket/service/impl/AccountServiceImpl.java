@@ -14,6 +14,7 @@ import com.manojlovski.carmarket.repository.AccountRepository;
 import com.manojlovski.carmarket.repository.CustomerRepository;
 import com.manojlovski.carmarket.service.AccountEmailService;
 import com.manojlovski.carmarket.service.AccountService;
+import com.manojlovski.carmarket.service.CarPhotoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -44,6 +45,7 @@ public class AccountServiceImpl implements AccountService {
     private final SecurityContext securityContext;
     private final AccountEmailService accountEmailService;
     private final LoginTokens loginTokens;
+    private final CarPhotoService carPhotoService;
 
     @Override
     public AccountResponse getCurrentAccount() {
@@ -129,6 +131,7 @@ public class AccountServiceImpl implements AccountService {
         accountRepository.delete(account);
         // The customer profile and its cars belong to this account, so they go with it
         if (customer != null) {
+            carPhotoService.deleteFilesOfSeller(customer);
             customerRepository.delete(customer);
         }
     }
