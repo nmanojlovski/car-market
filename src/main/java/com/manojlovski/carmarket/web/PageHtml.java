@@ -2,6 +2,7 @@ package com.manojlovski.carmarket.web;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.manojlovski.carmarket.config.security.HumanCheck;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
@@ -49,6 +50,7 @@ public class PageHtml {
     private static final Pattern HTML_LANG = Pattern.compile("<html lang=\"[^\"]*\"");
 
     private final ObjectMapper objectMapper;
+    private final HumanCheck humanCheck;
 
     public String render(Head head) {
         String html = HTML_LANG.matcher(template()).replaceFirst(Matcher.quoteReplacement("<html lang=\"" + head.language() + "\""));
@@ -98,6 +100,10 @@ public class PageHtml {
         tags.add(meta("name", "twitter:card", head.imageUrl() != null ? "summary_large_image" : "summary"));
         if (head.structuredData() != null) {
             tags.add("<script type=\"application/ld+json\">" + json(head.structuredData()) + "</script>");
+        }
+        // The page shows the "are you human" widget (HumanCheck.jsx) only when this is here
+        if (humanCheck.siteKey() != null) {
+            tags.add(meta("name", "turnstile-site-key", humanCheck.siteKey()));
         }
         return String.join("\n    ", tags);
     }
