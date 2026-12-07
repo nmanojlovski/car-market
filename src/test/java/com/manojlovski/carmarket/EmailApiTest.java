@@ -189,7 +189,8 @@ class EmailApiTest extends IntegrationTest {
         User user = signUp();
         String url = "/api/accounts/" + user.accountId();
         assertError(as(user).exchange(url, HttpMethod.PUT, new HttpEntity<>(Map.of("username", user.username(),
-                "email", emailOf(user), "password", "Short-p1")), Map.class), BAD_REQUEST, PasswordRules.TOO_WEAK);
+                        "email", emailOf(user), "password", "Short-p1", "currentPassword", PASSWORD)), Map.class),
+                BAD_REQUEST, PasswordRules.TOO_WEAK);
         assertThat(as(user).exchange(url, HttpMethod.PUT, new HttpEntity<>(accountBody(user.username(), emailOf(user))),
                 String.class).getStatusCode()).isEqualTo(OK);
     }
@@ -204,9 +205,11 @@ class EmailApiTest extends IntegrationTest {
         TestRestTemplate asOld = rest.withBasicAuth(old.getEmail(), "old-password");
         String url = "/api/accounts/" + old.getId();
 
-        Map<String, Object> keep = Map.of("username", "renamed-" + id, "email", old.getEmail(), "password", "old-password");
+        Map<String, Object> keep = Map.of("username", "renamed-" + id, "email", old.getEmail(), "password", "old-password",
+                "currentPassword", "old-password");
         assertThat(asOld.exchange(url, HttpMethod.PUT, new HttpEntity<>(keep), String.class).getStatusCode()).isEqualTo(OK);
-        Map<String, Object> otherWeak = Map.of("username", "renamed-" + id, "email", old.getEmail(), "password", "new-password");
+        Map<String, Object> otherWeak = Map.of("username", "renamed-" + id, "email", old.getEmail(), "password", "new-password",
+                "currentPassword", "old-password");
         assertError(asOld.exchange(url, HttpMethod.PUT, new HttpEntity<>(otherWeak), Map.class), BAD_REQUEST,
                 PasswordRules.TOO_WEAK);
     }

@@ -60,8 +60,8 @@ each turns into what is still missing ("3 more characters needed", "Missing a di
 [Passwords](#passwords)). Changing the username or password in the settings asks for the current password. The
 page starts in Macedonian with the light theme (white and orange). A flag switch in the top bar changes the
 language to English, and a moon/sun switch next to it changes to the dark theme (black, orange and red); both
-choices are remembered by the browser. It talks to the API below, logging in
-with HTTP Basic auth; your username and password are kept for the browser tab until you log out or close it.
+choices are remembered by the browser. It talks to the API below, and stays logged in with a cookie, for 30
+days with "Remember me" (see [Staying logged in](#staying-logged-in)).
 
 The source is in `frontend/`:
 
@@ -445,6 +445,46 @@ except from admins.
 Responses give the logo's address, `logoUrl` on a seller profile and `sellerLogoUrl` on a car, or `null`
 without one. Every new logo gets a new address, so browsers may keep each one for good.
 
+## Staying logged in
+
+The login screen has a **Remember me** box, ticked by default:
+
+| | Ticked | Not ticked |
+|---|---|---|
+| Lasts | 30 days from the last visit | 12 hours from the last visit, and the cookie goes when the browser closes |
+| New tabs, the next visit | logged in | logged in while the browser stays open |
+
+How it works (`LoginTokens.java`, `LoginTokenFilter.java`, `AuthController.java`):
+
+- `POST /api/auth/login` checks the password once and answers with a cookie, `car_market_login`, holding a
+  random token. The browser sends it with every API call; the page never sees the password again, and keeps
+  only the account it shows (in `localStorage` when remembered, otherwise in `sessionStorage`).
+- The cookie is `HttpOnly` (the page's JavaScript can't read it, so a script slipped into the page can't carry it
+  off), `Secure` (HTTPS only; browsers make an exception for `http://localhost`), `SameSite=Lax` and only for
+  `/api`. A call that changes something only counts the cookie when it carries the page's `X-Requested-With`
+  header, which other sites can't add, so they can't act in a visitor's name.
+- The database keeps only a SHA-256 hash of each token, in `login_token`, so a copy of it can't be used to
+  log in. A login that is used moves its end on (at most once an hour); expired ones are deleted every 6 hours.
+- What ends logins:
+
+  | What | Which logins end |
+  |---|---|
+  | Logging out | this browser's |
+  | **Log out everywhere** (in the settings, under "Login and password") | all of them, this one too |
+  | A new password in the settings | all but the browser that changed it |
+  | A new password from a "forgot password" link | all of them |
+  | An admin blocking the account | all of them, at once |
+  | Deleting the account | all of them |
+
+- Wrong passwords at `/api/auth/login` count towards the same [limits](#limits-on-logins-and-sign-ups) as HTTP
+  Basic logins, and a blocked account is told so only when the password is right.
+- Changing the account (`PUT /api/accounts/{id}`) asks for the current password every time, so someone at a
+  computer left logged in can't take the account over.
+- Other clients can keep using HTTP Basic, which works as before.
+- The page and the API have to be on the same site for the cookie to be sent, as they are when Spring Boot
+  serves the page. If the page is ever hosted apart (on Vercel, say), its host should pass `/api` on to the
+  backend.
+
 ## Passwords
 
 A new password needs **at least 10 characters, an uppercase letter, a lowercase letter and a digit**. Letters
@@ -511,14 +551,18 @@ check that you're not a robot isn't working right now` when Cloudflare can't be 
 
 ## API
 
-Reading cars, sellers and photos is open to everyone. Everything else, except sign-up, uses HTTP Basic auth
-with your username or email, and your password.
+Reading cars, sellers and photos is open to everyone. Everything else, except sign-up, needs a login: HTTP
+Basic auth with your username or email and your password, or the web page's login cookie (see
+[Staying logged in](#staying-logged-in)).
 
 | Method | Path | Who can call it | What it does |
 |---|---|---|---|
 | POST | `/api/accounts` | anyone | Sign up with `username` (which can't contain `@`), `email` (kept in lower case) and `password` (see [Passwords](#passwords)). Sends a link to confirm the email (see [Email](#email)). 429 after 5 new accounts an hour from one address, 400 without the [human check](#are-you-human-check-cloudflare-turnstile) when it is on |
+| POST | `/api/auth/login` | anyone | `{"login": "…", "password": "…", "remember": true}`, with the username or email. Answers your account and a login cookie (see [Staying logged in](#staying-logged-in)). 401 `Wrong username or password`, or `This account has been blocked`; 429 after too many wrong passwords |
+| POST | `/api/auth/logout` | anyone | Ends this browser's login and clears the cookie. 204 |
+| POST | `/api/auth/logout-everywhere` | logged-in users | Ends the account's logins on every browser. 204 |
 | GET | `/api/accounts/me` | logged-in users | Your own account |
-| GET, PUT, DELETE | `/api/accounts/{id}` | that account only | Read, change or delete your account. The email can't change, and a different `password` follows the [password rules](#passwords) (sending the current one keeps it). Deleting it also deletes your seller profile and cars |
+| GET, PUT, DELETE | `/api/accounts/{id}` | that account only | Read, change or delete your account. Changing it needs `currentPassword` (400 `Your current password is wrong` otherwise). The email can't change, and a different `password` follows the [password rules](#passwords) (sending the current one keeps it); it logs out your other browsers. Deleting it also deletes your seller profile and cars |
 | GET | `/api/customers/{id}` | anyone | One seller's profile |
 | GET | `/api/customers` | logged-in users | All seller profiles (not public, so nobody can collect every seller's phone number at once) |
 | POST | `/api/customers` | logged-in users | Create your seller profile: `name`, `sellerType` (`INDIVIDUAL` or `COMPANY`), and optionally `phone` and `city` (roughly where the seller is: `SKOPJE` or one of the municipalities outside Skopje, listed in `City.java`) |
@@ -601,6 +645,7 @@ Clients written for the earlier API need these changes:
   (403 until then), and `PUT /api/accounts/{id}` no longer changes the email.
 - Signing up (`POST /api/accounts`) needs `termsAccepted: true`, agreeing to the Terms of Use and the Privacy
   Policy (400 otherwise).
+- `PUT /api/accounts/{id}` needs `currentPassword`, the account's password as it is now (400 otherwise).
 - New passwords must follow the [password rules](#passwords) (400 otherwise) when signing up, resetting one, or
   changing it with `PUT /api/accounts/{id}`.
 - Photos and logos are loaded from the addresses in `photos` (`url`, `thumbnailUrl`), `logoUrl` and

@@ -27,12 +27,12 @@ export default function SignupPage() {
         let account;
         try {
             account = await request('POST', '/api/accounts', {username, email, password, termsAccepted: terms === 'on'},
-                null, humanCheck.headers);
+                humanCheck.headers);
         } finally {
             // Each answer from the "are you human" check works once: a new one for the next try
             humanCheck.reset();
         }
-        await login(username, password);
+        await login(username, password, true);
         // The bar above every page keeps reminding them until the email is confirmed
         toast(t('signup.checkEmail', {email: account.email}));
         navigate('/');

@@ -2,6 +2,7 @@ package com.manojlovski.carmarket.service.impl;
 
 import com.manojlovski.carmarket.config.exception.ConflictException;
 import com.manojlovski.carmarket.config.exception.NotFoundException;
+import com.manojlovski.carmarket.config.security.LoginTokens;
 import com.manojlovski.carmarket.config.security.context.SecurityContext;
 import com.manojlovski.carmarket.dto.request.AdminSearchRequest;
 import com.manojlovski.carmarket.dto.request.CarPromotionRequest;
@@ -60,6 +61,7 @@ public class AdminServiceImpl implements AdminService {
     private final CarPhotoRepository carPhotoRepository;
     private final ReportRepository reportRepository;
     private final SecurityContext securityContext;
+    private final LoginTokens loginTokens;
 
     @Override
     @Transactional(readOnly = true)
@@ -82,6 +84,8 @@ public class AdminServiceImpl implements AdminService {
         }
         if (!account.isBlocked()) {
             account.setBlocked(true);
+            // Logged out at once on every browser, not only at the next login
+            loginTokens.endAll(account.getId());
             log.info("admin {} blocked account {} ({})", adminName(), account.getId(), forLog(account.getUsername()));
         }
         return mapAccount(account);

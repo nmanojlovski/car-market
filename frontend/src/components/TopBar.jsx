@@ -63,7 +63,7 @@ export default function TopBar() {
     const openReports = useOpenReports(isAdmin);
 
     // The account's username, even when the user logged in with their email
-    const shownName = session?.account?.username ?? session?.username ?? '';
+    const shownName = session?.account?.username ?? '';
 
     function handleLogout() {
         logout();

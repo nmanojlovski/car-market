@@ -15,8 +15,8 @@ export default function LoginPage() {
     useTitle('title.login');
 
     // Straight to the home page, the same one visitors see
-    async function handleLogin({login: usernameOrEmail, password}) {
-        const account = await login(usernameOrEmail.trim(), password);
+    async function handleLogin({login: usernameOrEmail, password, remember}) {
+        const account = await login(usernameOrEmail.trim(), password, remember === 'on');
         toast(t('login.welcome', {name: account.username}));
         navigate('/');
     }
@@ -32,6 +32,11 @@ export default function LoginPage() {
                 <Field label={t('login.password')}>
                     <input name="password" type="password" required autoComplete="current-password"/>
                 </Field>
+                {/* Ticked by default: most people log in on their own phone or computer */}
+                <div className="terms-check">
+                    <input id="remember" name="remember" type="checkbox" defaultChecked/>
+                    <label htmlFor="remember">{t('login.remember')}</label>
+                </div>
                 <Link className="text-link forgot-link" to="/forgot-password">{t('login.forgot')}</Link>
                 <div className="form-actions">
                     <SubmitButton>{t('login.submit')}</SubmitButton>

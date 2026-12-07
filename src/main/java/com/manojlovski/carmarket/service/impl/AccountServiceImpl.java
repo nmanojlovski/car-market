@@ -3,6 +3,7 @@ package com.manojlovski.carmarket.service.impl;
 import com.manojlovski.carmarket.config.exception.ConflictException;
 import com.manojlovski.carmarket.config.exception.ForbiddenException;
 import com.manojlovski.carmarket.config.exception.NotFoundException;
+import com.manojlovski.carmarket.config.security.LoginTokens;
 import com.manojlovski.carmarket.config.security.context.SecurityContext;
 import com.manojlovski.carmarket.config.validation.PasswordRules;
 import com.manojlovski.carmarket.dto.request.AccountRequest;
@@ -34,6 +35,7 @@ public class AccountServiceImpl implements AccountService {
     public static final String TERMS_VERSION = "2026-12-04-draft";
     public static final String TERMS_NOT_ACCEPTED = "Accept the Terms of Use and the Privacy Policy to sign up";
     public static final String EMAIL_CANNOT_CHANGE = "Your email can't be changed";
+    public static final String CURRENT_PASSWORD_WRONG = "Your current password is wrong";
     public static final String EMAIL_AWAITS_CONFIRMATION = "This email is waiting to be confirmed. If it's yours, check "
             + "your inbox or use forgot password.";
 
@@ -42,6 +44,7 @@ public class AccountServiceImpl implements AccountService {
     private final PasswordEncoder passwordEncoder;
     private final SecurityContext securityContext;
     private final AccountEmailService accountEmailService;
+    private final LoginTokens loginTokens;
     private final CarPhotoService carPhotoService;
 
     @Override
@@ -96,14 +99,24 @@ public class AccountServiceImpl implements AccountService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, EMAIL_CANNOT_CHANGE);
         }
 
+        // Asked for every change, so someone at a computer left logged in can't take the account over
+        if (accountRequest.getCurrentPassword() == null
+                || !passwordEncoder.matches(accountRequest.getCurrentPassword(), account.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, CURRENT_PASSWORD_WRONG);
+        }
         // The settings page sends the current password to keep it, which may be from before the rules
-        if (!passwordEncoder.matches(accountRequest.getPassword(), account.getPassword())) {
+        boolean newPassword = !passwordEncoder.matches(accountRequest.getPassword(), account.getPassword());
+        if (newPassword) {
             PasswordRules.requireStrong(accountRequest.getPassword());
         }
 
         account.setUsername(accountRequest.getUsername());
         account.setPassword(passwordEncoder.encode(accountRequest.getPassword()));
         accountRepository.save(account);
+        // Anyone logged in elsewhere with the old password is logged out; this browser stays logged in
+        if (newPassword) {
+            loginTokens.endOthers(id);
+        }
 
         return mapToAccountResponse(account);
     }

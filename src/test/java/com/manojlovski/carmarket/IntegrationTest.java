@@ -184,8 +184,10 @@ public abstract class IntegrationTest {
         return rest.withBasicAuth(user.username(), PASSWORD);
     }
 
+    // For signing up, and for changing the account (which needs the current password, the same one here)
     protected static Map<String, Object> accountBody(String username, String email) {
-        return Map.of("username", username, "email", email, "password", PASSWORD, "termsAccepted", true);
+        return Map.of("username", username, "email", email, "password", PASSWORD, "currentPassword", PASSWORD,
+                "termsAccepted", true);
     }
 
     protected static Map<String, Object> customerBody(String name) {
