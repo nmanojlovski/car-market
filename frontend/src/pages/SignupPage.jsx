@@ -2,6 +2,7 @@ import {Link, useNavigate} from 'react-router-dom';
 import {request} from '../api.js';
 import Field from '../components/Field.jsx';
 import {Form, SubmitButton} from '../components/Form.jsx';
+import {useHumanCheck} from '../components/HumanCheck.jsx';
 import NewPasswordFields from '../components/NewPasswordFields.jsx';
 import {PageHeader} from '../components/PageParts.jsx';
 import {useToast} from '../components/Toast.jsx';
@@ -15,6 +16,7 @@ export default function SignupPage() {
     const {login} = useSession();
     const toast = useToast();
     const navigate = useNavigate();
+    const humanCheck = useHumanCheck();
     useTitle('title.signup');
 
     async function handleSignup({username, email, password, repeat, terms}) {
@@ -22,7 +24,14 @@ export default function SignupPage() {
         if (problem) {
             throw new Error(t(problem));
         }
-        const account = await request('POST', '/api/accounts', {username, email, password, termsAccepted: terms === 'on'}, null);
+        let account;
+        try {
+            account = await request('POST', '/api/accounts', {username, email, password, termsAccepted: terms === 'on'},
+                null, humanCheck.headers);
+        } finally {
+            // Each answer from the "are you human" check works once: a new one for the next try
+            humanCheck.reset();
+        }
         await login(username, password);
         // The bar above every page keeps reminding them until the email is confirmed
         toast(t('signup.checkEmail', {email: account.email}));
@@ -51,8 +60,9 @@ export default function SignupPage() {
                         <span className="required-mark" aria-hidden="true">*</span>
                     </label>
                 </div>
+                {humanCheck.widget}
                 <div className="form-actions">
-                    <SubmitButton>{t('signup.submit')}</SubmitButton>
+                    <SubmitButton disabled={!humanCheck.ready}>{t('signup.submit')}</SubmitButton>
                     <span className="muted">{t('signup.haveAccount')}<Link to="/login">{t('signup.loginLink')}</Link></span>
                 </div>
             </Form>

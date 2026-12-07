@@ -30,11 +30,15 @@ function basicAuth({username, password}) {
 }
 
 // One request to the backend. credentials is {username, password}, or null to send no login at all.
-// body is sent as JSON, except FormData (file uploads), which the browser encodes itself.
-export async function request(method, path, body, credentials) {
+// body is sent as JSON, except FormData (file uploads), which the browser encodes itself. extraHeaders are
+// added as they are (e.g. the "are you human" answer, see HumanCheck.jsx).
+export async function request(method, path, body, credentials, extraHeaders = {}) {
     // X-Requested-With makes Spring Security answer a failed login with a plain 401
     // instead of a WWW-Authenticate challenge, which would pop up the browser's own login box
-    const headers = {'Accept': 'application/json', 'Accept-Language': requestLanguage, 'X-Requested-With': 'XMLHttpRequest'};
+    const headers = {
+        'Accept': 'application/json', 'Accept-Language': requestLanguage, 'X-Requested-With': 'XMLHttpRequest',
+        ...extraHeaders,
+    };
     if (credentials) {
         headers.Authorization = basicAuth(credentials);
     }

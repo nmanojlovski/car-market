@@ -21,6 +21,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
@@ -44,6 +45,13 @@ import static org.springframework.http.HttpStatus.CREATED;
  * signing up, creating seller profiles and cars, and sending requests as a given user.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// Every test request comes from 127.0.0.1, so the real limits per address would stop the tests after a few
+// sign-ups. LoginProtectionApiTest checks the limits with their real values.
+@TestPropertySource(properties = {
+        "app.limits.login-failures-per-account=1000000",
+        "app.limits.login-failures-per-ip=1000000",
+        "app.limits.signups-per-ip-per-hour=1000000",
+        "app.limits.forgot-passwords-per-ip-per-hour=1000000"})
 public abstract class IntegrationTest {
 
     private static final EmbeddedPostgres POSTGRES = startPostgres();
