@@ -111,9 +111,10 @@ function PublicSection({customer, reload}) {
 
 // Username, email and password: what you log in with, which buyers never see
 function LoginSection() {
-    const {t} = useLanguage();
-    const {session, setSession, api} = useSession();
+    const {t, describeError} = useLanguage();
+    const {session, setSession, api, logoutEverywhere} = useSession();
     const toast = useToast();
+    const [loggingOut, setLoggingOut] = useState(false);
     // Bumped after saving, so the form starts fresh (and the password field empties)
     const [formVersion, setFormVersion] = useState(0);
     // Read from the session, so a change shows straight after saving
@@ -121,11 +122,9 @@ function LoginSection() {
 
     // The email can't be changed (the server refuses), so it is sent back as it is. The password sent is the one
     // to have from now on: the new one, or else the current one (the server lets that stay, even if it is from
-    // before the password rules). Asking for the current one keeps a typo in it from becoming the new password.
+    // before the password rules). The server checks the current one, so someone at a computer left logged in
+    // can't take the account over. A new password logs out every other browser; this one stays logged in.
     async function saveAccount({username, current, password, repeat}) {
-        if (current !== session.password) {
-            throw new Error(t('account.wrongPassword'));
-        }
         if (password !== '' || repeat !== '') {
             const problem = passwordProblem(password, repeat);
             if (problem) {
@@ -134,8 +133,8 @@ function LoginSection() {
         }
         const newPassword = password || current;
         const updated = await api('PUT', `/api/accounts/${account.id}`,
-            {username, email: account.email, password: newPassword});
-        setSession({username, password: newPassword, account: updated});
+            {username, email: account.email, password: newPassword, currentPassword: current});
+        setSession({...session, account: updated});
         toast(t('account.updated'));
         setFormVersion(version => version + 1);
     }
@@ -162,6 +161,21 @@ function LoginSection() {
                     <SubmitButton>{t('saveChanges')}</SubmitButton>
                 </div>
             </Form>
+            <div className="logout-everywhere">
+                <p className="muted">{t('account.logoutEverywhereText')}</p>
+                <button type="button" className="button secondary" disabled={loggingOut} onClick={async () => {
+                    setLoggingOut(true);
+                    try {
+                        await logoutEverywhere();
+                        toast(t('account.loggedOutEverywhere'));
+                    } catch (error) {
+                        setLoggingOut(false);
+                        if (!error.lostLogin) {
+                            toast(describeError(error));
+                        }
+                    }
+                }}>{t('account.logoutEverywhere')}</button>
+            </div>
         </section>
     );
 }

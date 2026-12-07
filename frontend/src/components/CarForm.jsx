@@ -1,11 +1,12 @@
 import {useEffect, useRef, useState} from 'react';
 import {BRANDS, COLORS, CURRENCIES, FUEL_TYPES, TRANSMISSIONS, YEARS} from '../constants.js';
 import {useLanguage} from '../i18n/LanguageContext.jsx';
-import {MAX_PHOTOS, photoUrl, shrinkPhoto, thumbUrl} from '../photos.js';
+import {MAX_PHOTOS, shrinkPhoto} from '../photos.js';
 import CarArt from './CarArt.jsx';
 import Dropdown from './Dropdown.jsx';
 import Field, {RequiredLegend} from './Field.jsx';
 import {Form, SubmitButton} from './Form.jsx';
+import Price from './Price.jsx';
 
 let nextPhotoKey = 0;
 
@@ -27,7 +28,7 @@ function PhotoTile({src, cover, coverLabel, removeLabel, onRemove}) {
 // Photo changes are kept here and handed to onSubmit together with the car's fields, so that nothing is
 // saved until the form is saved, and Cancel really cancels. Every car needs at least one photo.
 export default function CarForm({car, onSubmit, onCancel}) {
-    const {t, colorName, formatPrice, municipalityOptions} = useLanguage();
+    const {t, colorName, municipalityOptions} = useLanguage();
     const [preview, setPreview] = useState({
         brand: car?.brand ?? '',
         model: car?.model ?? '',
@@ -38,6 +39,8 @@ export default function CarForm({car, onSubmit, onCancel}) {
     });
     // Photos the car already has and that stay, and new ones (shrunk, waiting to be uploaded)
     const [keptPhotoIds, setKeptPhotoIds] = useState(car?.photoIds ?? []);
+    // Where each of the car's saved photos is loaded from, by id
+    const savedPhotos = new Map((car?.photos ?? []).map(photo => [photo.id, photo]));
     const [newPhotos, setNewPhotos] = useState([]);
     const [photoError, setPhotoError] = useState(null);
     const [preparing, setPreparing] = useState(false);
@@ -49,9 +52,8 @@ export default function CarForm({car, onSubmit, onCancel}) {
     useEffect(() => () => newPhotosRef.current.forEach(photo => URL.revokeObjectURL(photo.url)), []);
 
     const photoCount = keptPhotoIds.length + newPhotos.length;
-    const coverSrc = keptPhotoIds.length ? photoUrl(keptPhotoIds[0]) : newPhotos[0]?.url;
+    const coverSrc = keptPhotoIds.length ? savedPhotos.get(keptPhotoIds[0])?.url : newPhotos[0]?.url;
     const name = [preview.year, preview.brand, preview.model].filter(Boolean).join(' ');
-    const price = Number(preview.price) > 0 ? formatPrice(preview.price, preview.currency) : '';
 
     async function addPhotos(event) {
         const files = [...event.target.files];
@@ -121,7 +123,7 @@ export default function CarForm({car, onSubmit, onCancel}) {
                 {coverSrc ? <img className="preview-photo" src={coverSrc} alt=""/> : <CarArt color={preview.color || undefined}/>}
                 <div className="car-preview-text">
                     <strong>{name || t('carForm.yourCar')}</strong>
-                    {price && <span className="price">{price}</span>}
+                    {Number(preview.price) > 0 && <Price price={preview.price} currency={preview.currency}/>}
                 </div>
             </div>
 
@@ -183,7 +185,7 @@ export default function CarForm({car, onSubmit, onCancel}) {
                 </span>
                 <div className="photo-manager">
                     {keptPhotoIds.map((photoId, index) => (
-                        <PhotoTile key={photoId} src={thumbUrl(photoId)} cover={index === 0}
+                        <PhotoTile key={photoId} src={savedPhotos.get(photoId)?.thumbnailUrl} cover={index === 0}
                                    coverLabel={t('carForm.cover')} removeLabel={t('carForm.removePhoto')}
                                    onRemove={() => setKeptPhotoIds(ids => ids.filter(id => id !== photoId))}/>
                     ))}

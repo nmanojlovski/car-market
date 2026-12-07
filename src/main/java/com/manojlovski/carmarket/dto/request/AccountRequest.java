@@ -28,6 +28,10 @@ public class AccountRequest {
     @MaxBytes(value = 72, message = "is too long: at most 72 Latin or 36 Cyrillic letters")
     private String password;
 
+    // Needed when changing the account (PUT): the password it has now, checked in AccountServiceImpl. Not used
+    // when signing up.
+    private String currentPassword;
+
     // Only needed when signing up (checked in AccountServiceImpl): agreement to the Terms of Use and the Privacy
     // Policy. Ignored when updating an account.
     private Boolean termsAccepted;

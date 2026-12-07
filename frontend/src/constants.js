@@ -23,6 +23,9 @@ export const COLORS = {
 
 export const CURRENCIES = [['EUR', 'EUR (€)'], ['MKD', 'MKD (ден.)']];
 
+// Denars for one euro: the same fixed rate the backend uses to compare prices (Currency.java)
+export const MKD_PER_EUR = 61.5;
+
 const NEWEST_YEAR = new Date().getFullYear() + 1;
 export const YEARS = Array.from({length: NEWEST_YEAR - 1950 + 1}, (_, index) => NEWEST_YEAR - index);
 

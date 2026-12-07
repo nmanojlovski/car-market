@@ -767,6 +767,11 @@ option {
     color: var(--text);
 }
 
+.car-card.highlighted .price-other {
+    color: var(--text);
+    opacity: .75;
+}
+
 .car-card.highlighted .chip {
     background: var(--highlight-chip);
 }
@@ -855,6 +860,27 @@ option {
     flex-direction: column;
     gap: 14px;
     padding: 18px 20px 20px;
+}
+
+/* A price with about the same amount in the other currency under it, smaller and plain (see Price.jsx) */
+.price-tag {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.15;
+}
+
+.price-other {
+    color: var(--muted);
+    font-size: .85rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* On a card the price sits to the right of the name */
+.car-title .price-tag {
+    align-items: flex-end;
 }
 
 .car-title {
@@ -1584,8 +1610,12 @@ a.seller-link:hover {
     margin: 0;
 }
 
-.details-price {
+.details-price .price {
     font-size: 2.3rem;
+}
+
+.details-price .price-other {
+    font-size: 1.05rem;
 }
 
 /* A company's logo beside its name, on white so that dark and see-through logos show in both themes */
@@ -1812,8 +1842,12 @@ a.seller-link:hover {
     overflow-wrap: anywhere;
 }
 
-.admin-price {
+.admin-price .price {
     font-size: 1.15rem;
+}
+
+.admin-price .price-other {
+    font-size: .8rem;
 }
 
 .admin-row-actions {
@@ -2844,6 +2878,20 @@ textarea:focus {
     font-size: .92rem;
 }
 
+/* Under the login settings: a line about it, then the button */
+.logout-everywhere {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+.logout-everywhere p {
+    margin: 0;
+}
+
 /* The email in the settings: shown, but not editable */
 input[readonly] {
     background: var(--surface-raised);
@@ -3130,6 +3178,13 @@ input[readonly] {
     height: 18px;
     margin-top: 3px;
     accent-color: var(--accent);
+}
+
+/* Cloudflare's "are you human" widget (HumanCheck.jsx): room kept for it, so the button doesn't jump down when
+   it appears. It is 300px wide, which fits the narrowest phones inside the form. */
+.human-check {
+    min-height: 65px;
+    max-width: 100%;
 }
 
 .legal {

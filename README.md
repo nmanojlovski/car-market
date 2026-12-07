@@ -36,6 +36,15 @@ The tests start their own embedded PostgreSQL, so they need no database or Docke
 
 On Windows, use `mvnw.cmd` instead of `./mvnw`.
 
+### On GitHub
+
+Every pull request and every push to `master` builds the web page and the API and runs all the tests
+(`.github/workflows/tests.yml`, the same as `./mvnw verify`). The result shows on the pull request as ✅ or ❌,
+with the details under the **Actions** tab; when tests fail, their reports are kept there as `test-reports`.
+
+To make GitHub refuse to merge a pull request whose tests fail: **Settings → Branches → Add branch ruleset**
+(or **Add rule**) for `master`, turn on **Require status checks to pass**, and pick the **test** check.
+
 ## Web page (React)
 
 The page covers everything the API does (admins also get an admin page, see [Admin](#admin)): sign up and
@@ -51,9 +60,9 @@ each turns into what is still missing ("3 more characters needed", "Missing a di
 [Passwords](#passwords)). Changing the username or password in the settings asks for the current password. The
 page starts in Macedonian with the light theme (white and orange). A flag switch in the top bar changes the
 language to English or Albanian (Albanian writes prices like Macedonian, "9.000 €" and "553.500 den.", and names
-municipalities in Albanian: Shkup, Tetovë, Manastir), and a moon/sun switch next to it changes to the dark theme (black, orange and red); both
-choices are remembered by the browser. It talks to the API below, logging in
-with HTTP Basic auth; your username and password are kept for the browser tab until you log out or close it.
+municipalities in Albanian: Shkup, Tetovë, Manastir), and a moon/sun switch next to it changes to the dark theme
+(black, orange and red); both choices are remembered by the browser. It talks to the API below, and stays logged
+in with a cookie, for 30 days with "Remember me" (see [Staying logged in](#staying-logged-in)).
 
 The source is in `frontend/`:
 
@@ -70,6 +79,10 @@ The source is in `frontend/`:
 Anyone can browse and search the cars and open a car's page; listing and changing cars needs an account.
 The cars page shows the search box and the municipality filter, with the other filters behind "More filters"
 and the sort order above the results.
+Every price (on the cards, a car's page, the listing form's preview and the admin page) shows, under it in
+smaller grey type, about the same amount in the other currency: "9.000 €" over "≈ 553.500 ден.", and the
+other way round. It uses the same 61.5 denars per euro as the price filter (`MKD_PER_EUR` in
+`src/constants.js`, `Currency.java` on the backend) and rounds to whole euros or denars.
 Search filters are kept in the address (for example `/cars?brand=Audi&maxPrice=20000`), so a search can be
 bookmarked or shared.
 
@@ -130,17 +143,51 @@ Photos are made smaller twice, so the market loads fast:
 - **When uploading on the web page,** the browser redraws each photo at most 1600 pixels on its longest side and
   saves it as a JPEG (`frontend/src/photos.js`), usually 150-400 KB.
 - **For the lists,** the server keeps a second, small JPEG of each photo (at most 640 pixels on the longest side,
-  usually 30-60 KB), served at `GET /api/photos/{id}/thumbnail`. The car cards, the little pictures under a car's
-  big photo, the photo tiles in the listing form and the admin lists use it; the big photo on a car's page, and
-  the preview that Viber and Facebook show, use the full one. The thumbnail is made when a photo is uploaded, and
-  for photos from before this existed, the first time someone asks for it. Migration `V14__add_photo_thumbnails.sql`.
-- A photo that is small already (or one Java can't read, such as WebP) is served as it is instead: the thumbnail
-  address always works. A picture with more than 40 million pixels is not opened at all, since a small file can
-  hold a huge picture and opening it could use all the server's memory.
+  usually 30-60 KB), each photo's `thumbnailUrl` (see [Photos and logos](#photos-and-logos)). The car cards, the
+  little pictures under a car's big photo, the photo tiles in the listing form and the admin lists use it; the big
+  photo on a car's page, and the preview that Viber and Facebook show, use the full one (`url`). The thumbnail is
+  made when a photo is uploaded.
+- For a photo that is small already (or one Java can't read, such as WebP), `thumbnailUrl` is the photo itself.
+  A picture with more than 40 million pixels is not opened at all, since a small file can hold a huge picture
+  and opening it could use all the server's memory.
 
 Photos sent straight to the API (not through the web page) are not shrunk, only limited to 5 MB each; their
 thumbnails are made as above. A photo whose orientation is only in its EXIF tag, not in its pixels, may have a
 thumbnail that is turned differently from the photo.
+
+## Photos and logos
+
+Car photos, their thumbnails and company logos are files, not database rows: the database only keeps where each
+one is (its key, such as `cars/{carId}/{name}.jpg`), and browsers load them from there, not through the API.
+
+- **In production: Cloudflare R2.** Set all five: `R2_ENDPOINT` (`https://<account id>.r2.cloudflarestorage.com`),
+  `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (an API token allowed to read and write only this bucket),
+  `R2_BUCKET` and `R2_PUBLIC_URL`, the bucket's public address (its custom domain, e.g. `https://photos.mycars.mk`;
+  R2's `r2.dev` address is rate-limited and only for trying things). Setting some but not all stops the app from
+  starting.
+- **Otherwise: a folder,** `.local-images` (or `IMAGES_FOLDER`), served by the app at `/images/...`. That is how
+  it runs locally and in the tests, with nothing to set up. Not for Render, whose disk is wiped with every deploy.
+
+How it works (`com.manojlovski.carmarket.images`):
+
+- Uploads still go through the API, which checks each file is a real JPEG, PNG or WebP, makes the thumbnail and
+  stores both. Every file gets a new key and never changes, so it is served with `Cache-Control: public,
+  max-age=31536000, s-maxage=86400, immutable`: browsers keep it a year, Cloudflare's own cache a day, so a deleted
+  photo stops being served within a day.
+- The storage isn't part of a database transaction, so `ImageFiles` keeps the two in step: a file is stored right
+  away and deleted again if the change is then refused; a file is deleted only once the delete has been saved.
+  Deleting a photo, a car, a seller profile or an account deletes their files too.
+- `ImageCleanup` deletes, once a day, any file no photo or logo points to that is older than a day (left behind if
+  the app stopped halfway, or the storage couldn't be reached to delete it).
+- Each car comes with `photos`: `id`, `url` and `thumbnailUrl` for each, in display order. Logos are `logoUrl` on a
+  seller profile and `sellerLogoUrl` on a car.
+- The addresses used before, `/api/photos/{id}`, `/api/photos/{id}/thumbnail` and `/api/customers/{id}/logo`,
+  still work for links already shared: they send the browser on to the file.
+
+Migrations: `V17__add_image_keys.sql` adds the key columns, `CopyImagesToStorage.java` (V18, a Java migration,
+since it needs the storage) copies every image that was in the database into the storage, making the thumbnails
+photos from before thumbnails existed didn't have, and `V19__drop_images_from_database.sql` drops the old columns
+and the `customer_logo` table. Copying them is a one-way move: keep a backup of the database from before.
 
 ## Sharing
 
@@ -313,7 +360,7 @@ Admins aren't emailed about reports: the app only emails people about their own 
 | Method | Path | Who can call it | What it does |
 |---|---|---|---|
 | POST | `/api/reports` | logged-in users | Report `carId` or `sellerId` (one of them) with a `reason` and an optional `description` (required for `OTHER`). Answers 201; 400 for yourself, 404 for a car or seller that doesn't exist, 409 when you already have an open report about it |
-| GET | `/api/admin/reports` | admins | Reports, newest first, one page at a time like the other admin lists. `status` is `OPEN` (the default), `RESOLVED`, `DISMISSED` or `ALL`. Each has the reporter's and reported account's `…AccountId`, `…Username` and `…Email`, the reported account's `reportedRole`, `reportedBlocked`, `reportedCustomerId` and `reportedSellerName`, the car's `carId`, `carTitle` and `carPhotoIds`, and `reason`, `description`, `status`, `createdAt`, `handledByUsername` and `handledAt` |
+| GET | `/api/admin/reports` | admins | Reports, newest first, one page at a time like the other admin lists. `status` is `OPEN` (the default), `RESOLVED`, `DISMISSED` or `ALL`. Each has the reporter's and reported account's `…AccountId`, `…Username` and `…Email`, the reported account's `reportedRole`, `reportedBlocked`, `reportedCustomerId` and `reportedSellerName`, the car's `carId`, `carTitle`, `carPhotos` (like a car's `photos`) and `carPhotoIds`, and `reason`, `description`, `status`, `createdAt`, `handledByUsername` and `handledAt` |
 | PUT | `/api/admin/reports/{id}/resolve` | admins | Mark it resolved |
 | PUT | `/api/admin/reports/{id}/dismiss` | admins | Mark it dismissed |
 | DELETE | `/api/admin/cars/{carId}/photos/{photoId}` | admins | Delete one photo of anyone's listing, even its last one: the listing then shows a drawing until the seller adds a photo |
@@ -355,7 +402,7 @@ never holds up or fails a sign-up; a failed email is logged and the user can ask
 |---|---|---|---|
 | POST | `/api/accounts/verify-email` | anyone | `{"token": "…"}` from the link. 200 with `alreadyVerified` (true if the email was already confirmed, whatever the state of the link); 400 `This link is not valid`, `This link has already been used, or a newer one was sent` or `This link has expired` |
 | POST | `/api/accounts/me/resend-verification` | logged-in users | A new link. 204; 409 if the email is already confirmed or the 2 hours are up; 429 within a minute of the last one or after 5 today |
-| POST | `/api/accounts/forgot-password` | anyone | `{"email": "…"}`. Always 204 |
+| POST | `/api/accounts/forgot-password` | anyone | `{"email": "…"}`. Always 204, except 429 after 10 an hour from one address and 400 without the [human check](#are-you-human-check-cloudflare-turnstile) when it is on |
 | POST | `/api/accounts/reset-password` | anyone | `{"token": "…", "password": "…"}` (the same [password rules](#passwords) as signing up). 204; 400 like `verify-email` |
 
 Accounts (`GET /api/accounts/me` and the others) include `emailVerified`. Signing up with an email that an
@@ -391,14 +438,53 @@ both themes. Choosing a picture saves it at once; it can be changed or removed t
 
 Before uploading, the page redraws the picture at most 400 pixels on its longest side as WebP (PNG in a browser
 that can't write WebP), keeping see-through backgrounds; SVG logos work too. The server takes JPEG, PNG or WebP
-of at most 2 MB, checked by their first bytes like car photos, and keeps it in its own table
-(`customer_logo`), so searching cars never loads logos. Only the company itself can change its logo. A profile
+of at most 2 MB, checked by their first bytes like car photos, and keeps it with the photos (see
+[Photos and logos](#photos-and-logos)). Only the company itself can change its logo. A profile
 that stops being a company loses its logo, and a blocked seller's logo is hidden with the rest of its page,
 except from admins.
 
 Responses give the logo's address, `logoUrl` on a seller profile and `sellerLogoUrl` on a car, or `null`
-without one. The address ends in `?v=` and the time the logo last changed, so browsers may keep it for good
-and a new logo gets a new address.
+without one. Every new logo gets a new address, so browsers may keep each one for good.
+
+## Staying logged in
+
+The login screen has a **Remember me** box, ticked by default:
+
+| | Ticked | Not ticked |
+|---|---|---|
+| Lasts | 30 days from the last visit | 12 hours from the last visit, and the cookie goes when the browser closes |
+| New tabs, the next visit | logged in | logged in while the browser stays open |
+
+How it works (`LoginTokens.java`, `LoginTokenFilter.java`, `AuthController.java`):
+
+- `POST /api/auth/login` checks the password once and answers with a cookie, `car_market_login`, holding a
+  random token. The browser sends it with every API call; the page never sees the password again, and keeps
+  only the account it shows (in `localStorage` when remembered, otherwise in `sessionStorage`).
+- The cookie is `HttpOnly` (the page's JavaScript can't read it, so a script slipped into the page can't carry it
+  off), `Secure` (HTTPS only; browsers make an exception for `http://localhost`), `SameSite=Lax` and only for
+  `/api`. A call that changes something only counts the cookie when it carries the page's `X-Requested-With`
+  header, which other sites can't add, so they can't act in a visitor's name.
+- The database keeps only a SHA-256 hash of each token, in `login_token`, so a copy of it can't be used to
+  log in. A login that is used moves its end on (at most once an hour); expired ones are deleted every 6 hours.
+- What ends logins:
+
+  | What | Which logins end |
+  |---|---|
+  | Logging out | this browser's |
+  | **Log out everywhere** (in the settings, under "Login and password") | all of them, this one too |
+  | A new password in the settings | all but the browser that changed it |
+  | A new password from a "forgot password" link | all of them |
+  | An admin blocking the account | all of them, at once |
+  | Deleting the account | all of them |
+
+- Wrong passwords at `/api/auth/login` count towards the same [limits](#limits-on-logins-and-sign-ups) as HTTP
+  Basic logins, and a blocked account is told so only when the password is right.
+- Changing the account (`PUT /api/accounts/{id}`) asks for the current password every time, so someone at a
+  computer left logged in can't take the account over.
+- Other clients can keep using HTTP Basic, which works as before.
+- The page and the API have to be on the same site for the cookie to be sent, as they are when Spring Boot
+  serves the page. If the page is ever hosted apart (on Vercel, say), its host should pass `/api` on to the
+  backend.
 
 ## Passwords
 
@@ -412,23 +498,79 @@ characters, an uppercase letter, a lowercase letter and a digit`. Sending the cu
 one from before these rules, and logging in never checks them, so older accounts keep working. The page checks
 the same while the password is typed (`frontend/src/password.js`), so keep the two alike.
 
+## Limits on logins and sign-ups
+
+With HTTP Basic every request is a login, so without limits anyone could try thousands of passwords. The
+numbers are `app.limits.*` in `application.properties`:
+
+| What | Limit | Then |
+|---|---|---|
+| Wrong passwords for one username or email, from one address | 10 in 15 minutes | that address and username wait 15 minutes |
+| Wrong passwords from one address, for any accounts | 50 in 15 minutes | that address waits 15 minutes |
+| New accounts from one address | 5 an hour | that address waits until the hour is up |
+| "Forgot password" requests from one address | 10 an hour | that address waits until the hour is up |
+
+- While waiting, the answer is 429 with a `Retry-After` header (in seconds) and a message like
+  `Too many failed logins. Try again in 15 minutes.`; the page shows it in the visitor's language. A login is
+  refused even with the right password, which isn't checked at all, so a guesser can't tell when they got it.
+- A whole account is never locked for everyone, or anyone could lock someone else out (the admin, say) by typing
+  their username with wrong passwords. From another address the right password still works.
+- The right password starts the count for that address and username over. Upper and lower case count together.
+- Only accounts actually made count towards the sign-up limit, so a few tries at a free username don't use it up.
+  The limits on each account's emails (see [Email](#email)) still apply on top of the "forgot password" one.
+- The counts are kept in memory (`LoginThrottle.java`, `RequestLimits.java`): a restart forgets them, and with
+  more than one server each would count on its own; they'd then belong in the database or in Redis.
+- Many people on mobile data can share one address (carrier NAT). If they ever get in each other's way, raise
+  `app.limits.login-failures-per-ip`.
+
+### The visitor's address behind a proxy
+
+On Render (and behind Cloudflare) the connection comes from the proxy, which puts the visitor's address in a
+header. Set `CLIENT_IP_HEADER` to that header, or every visitor looks like the proxy and all share one limit:
+
+- **Cloudflare in front (proxied, orange cloud):** `CF-Connecting-IP`.
+- **Render alone:** `X-Forwarded-For`; the last address in it is used, the one Render's proxy saw (the ones
+  before it are whatever the visitor sent).
+
+Only name a header your proxy always sets: anyone can send any header, and trusting a fake one would let a
+guesser pick a new address for every try. Behind Cloudflare, the `onrender.com` address can still be reached
+directly, with a made-up `CF-Connecting-IP`; to close that, only let Cloudflare's addresses in.
+
+### "Are you human" check (Cloudflare Turnstile)
+
+The sign-up and "forgot password" forms can show Cloudflare Turnstile, which is free. It is off while its two keys
+aren't set (locally and in the tests), and then the forms work as before. To turn it on:
+
+1. Cloudflare → **Turnstile** → **Add widget**: a name, the hostnames `mycars.mk` and `localhost`, mode **Managed**.
+2. Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` on Render to the two keys it shows. Both or neither: one
+   without the other stops the app from starting. The secret key never goes into git.
+
+The server puts the site key in each page (`<meta name="turnstile-site-key">`); the page then shows the widget
+and sends its answer in the `X-Turnstile-Token` header. `HumanCheck.java` asks Cloudflare whether it is real
+before doing anything else: without a real one the answer is 400 `Confirm that you're not a robot`, and 503 `The
+check that you're not a robot isn't working right now` when Cloudflare can't be reached.
+
 ## API
 
-Reading cars, sellers and photos is open to everyone. Everything else, except sign-up, uses HTTP Basic auth
-with your username or email, and your password.
+Reading cars, sellers and photos is open to everyone. Everything else, except sign-up, needs a login: HTTP
+Basic auth with your username or email and your password, or the web page's login cookie (see
+[Staying logged in](#staying-logged-in)).
 
 | Method | Path | Who can call it | What it does |
 |---|---|---|---|
-| POST | `/api/accounts` | anyone | Sign up with `username` (which can't contain `@`), `email` (kept in lower case) and `password` (see [Passwords](#passwords)). Sends a link to confirm the email (see [Email](#email)) |
+| POST | `/api/accounts` | anyone | Sign up with `username` (which can't contain `@`), `email` (kept in lower case) and `password` (see [Passwords](#passwords)). Sends a link to confirm the email (see [Email](#email)). 429 after 5 new accounts an hour from one address, 400 without the [human check](#are-you-human-check-cloudflare-turnstile) when it is on |
+| POST | `/api/auth/login` | anyone | `{"login": "…", "password": "…", "remember": true}`, with the username or email. Answers your account and a login cookie (see [Staying logged in](#staying-logged-in)). 401 `Wrong username or password`, or `This account has been blocked`; 429 after too many wrong passwords |
+| POST | `/api/auth/logout` | anyone | Ends this browser's login and clears the cookie. 204 |
+| POST | `/api/auth/logout-everywhere` | logged-in users | Ends the account's logins on every browser. 204 |
 | GET | `/api/accounts/me` | logged-in users | Your own account |
-| GET, PUT, DELETE | `/api/accounts/{id}` | that account only | Read, change or delete your account. The email can't change, and a different `password` follows the [password rules](#passwords) (sending the current one keeps it). Deleting it also deletes your seller profile and cars |
+| GET, PUT, DELETE | `/api/accounts/{id}` | that account only | Read, change or delete your account. Changing it needs `currentPassword` (400 `Your current password is wrong` otherwise). The email can't change, and a different `password` follows the [password rules](#passwords) (sending the current one keeps it); it logs out your other browsers. Deleting it also deletes your seller profile and cars |
 | GET | `/api/customers/{id}` | anyone | One seller's profile |
 | GET | `/api/customers` | logged-in users | All seller profiles (not public, so nobody can collect every seller's phone number at once) |
 | POST | `/api/customers` | logged-in users | Create your seller profile: `name`, `sellerType` (`INDIVIDUAL` or `COMPANY`), and optionally `phone` and `city` (roughly where the seller is: `SKOPJE` or one of the municipalities outside Skopje, listed in `City.java`) |
 | PUT, DELETE | `/api/customers/{id}` | the profile's owner | Change or delete your profile. Deleting it also deletes your cars |
 | PUT | `/api/customers/{id}/logo` | the profile's owner, a company | Add or replace the company's logo: multipart form data with the picture in a part named `file` (JPEG, PNG or WebP, at most 2 MB). Answers the profile, with its new `logoUrl`. Not a company: 409 |
 | DELETE | `/api/customers/{id}/logo` | the profile's owner | Remove the logo. Answers the profile |
-| GET | `/api/customers/{id}/logo` | anyone | The logo itself (see [Company logos](#company-logos)) |
+| GET | `/api/customers/{id}/logo` | anyone | Sends the browser on (302) to the current logo's file; 404 without one (see [Photos and logos](#photos-and-logos)) |
 | GET | `/api/cars` | anyone | Cars for sale, one page at a time, newest first; filter, sort and page with the query parameters below |
 | GET | `/api/cars/{id}` | anyone | One car |
 | POST | `/api/cars` | users with a seller profile | List a car with its photos: multipart form data with the car's fields (below) as JSON in a part named `car`, and one part named `files` per photo (at least one) |
@@ -436,14 +578,15 @@ with your username or email, and your password.
 | DELETE | `/api/cars/{id}` | the car's seller | Delete your listing and its photos |
 | POST | `/api/cars/{id}/photos` | the car's seller | Add photos: multipart form data, one part named `files` per photo |
 | DELETE | `/api/cars/{id}/photos/{photoId}` | the car's seller | Remove a photo (not the car's last one) |
-| GET | `/api/photos/{photoId}` | anyone | The photo itself |
+| GET | `/api/photos/{photoId}` | anyone | Sends the browser on (301) to the photo's file; `/api/photos/{photoId}/thumbnail` to its thumbnail's (see [Photos and logos](#photos-and-logos)) |
 
 **Car fields:** `brand`, `model`, `color`, `year`, `price`, `currency` (`EUR` or `MKD`), `mileage` (km),
 `fuelType` (`PETROL`, `DIESEL`, `HYBRID`, `ELECTRIC` or `LPG`), `transmission` (`MANUAL` or `AUTOMATIC`) and
 `municipality` (where the car is sold: one of the 80 municipalities of Macedonia, such as `CENTAR`,
 `BITOLA` or `OHRID`; the full list is in `Municipality.java`) are required; `engineSize` (cm³), `power` (hp)
 and `description` are optional. Responses also include
-`photoIds`, in display order (the first is the cover photo), the seller's `customerId`, `sellerName`,
+`photos` (`id`, `url` and `thumbnailUrl` of each, see [Photos and logos](#photos-and-logos)) and their `photoIds`,
+in display order (the first is the cover photo), the seller's `customerId`, `sellerName`,
 `sellerType`, `sellerSlug` and `sellerLogoUrl` (see [Company logos](#company-logos)), `highlighted` and `sponsored` (set by admins, see
 [Highlighted and sponsored listings](#highlighted-and-sponsored-listings)), and `slug`: the words in the car page's address (see
 [Addresses and search engines](#addresses-and-search-engines)). A seller profile comes with its `slug` and
@@ -503,8 +646,12 @@ Clients written for the earlier API need these changes:
   (403 until then), and `PUT /api/accounts/{id}` no longer changes the email.
 - Signing up (`POST /api/accounts`) needs `termsAccepted: true`, agreeing to the Terms of Use and the Privacy
   Policy (400 otherwise).
+- `PUT /api/accounts/{id}` needs `currentPassword`, the account's password as it is now (400 otherwise).
 - New passwords must follow the [password rules](#passwords) (400 otherwise) when signing up, resetting one, or
   changing it with `PUT /api/accounts/{id}`.
+- Photos and logos are loaded from the addresses in `photos` (`url`, `thumbnailUrl`), `logoUrl` and
+  `sellerLogoUrl`. `/api/photos/{id}`, `/api/photos/{id}/thumbnail` and `/api/customers/{id}/logo` answer with a
+  redirect to the file rather than the image itself.
 
 Usernames can no longer contain `@`. Accounts made before that rule keep theirs, and logging in with
 something that contains `@` looks for a matching email first.

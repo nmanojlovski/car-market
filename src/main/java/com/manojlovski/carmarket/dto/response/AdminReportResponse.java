@@ -51,6 +51,9 @@ public class AdminReportResponse {
     private String carTitle;
 
     // The car's photos, so an admin can remove an inappropriate one straight from the report
+    private List<CarPhotoResponse> carPhotos;
+
+    // The same photos' ids, in the same order
     private List<String> carPhotoIds;
 
     private String handledByUsername;

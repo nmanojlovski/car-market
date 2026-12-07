@@ -86,6 +86,7 @@ export const TRANSLATIONS = {
         'signup.loginLink': 'Log in',
         'signup.done': 'Account created. Set up a seller profile to list cars.',
         'login.forgot': 'Forgot your password?',
+        'login.remember': 'Remember me (stay logged in for 30 days)',
         'signup.checkEmail': 'Account created. We sent a link to {email}: open it within 2 hours to confirm your email.',
         'title.verifyEmail': 'Confirm your email',
         'title.forgotPassword': 'Forgot password',
@@ -259,6 +260,9 @@ export const TRANSLATIONS = {
         'account.currentPassword': 'Current password',
         'account.currentPasswordHint': 'Needed to save any change.',
         'account.wrongPassword': 'The current password is not right.',
+        'account.logoutEverywhereText': 'Logged in on a computer or phone you no longer use? This logs you out everywhere, here too.',
+        'account.logoutEverywhere': 'Log out everywhere',
+        'account.loggedOutEverywhere': 'You are logged out on every device',
         'account.newPasswordHint': 'Leave it empty to keep your current password.',
         'account.updated': 'Account updated',
         'account.deleteTitle': 'Delete account',
@@ -560,6 +564,7 @@ export const TRANSLATIONS = {
         'signup.loginLink': 'Најави се',
         'signup.done': 'Сметката е создадена. Создај профил на продавач за да објавуваш автомобили.',
         'login.forgot': 'Ја заборави лозинката?',
+        'login.remember': 'Запомни ме (остани најавен 30 дена)',
         'signup.checkEmail': 'Сметката е создадена. Ти испративме линк на {email}: отвори го во рок од 2 часа за да ја потврдиш е-поштата.',
         'title.verifyEmail': 'Потврди ја е-поштата',
         'title.forgotPassword': 'Заборавена лозинка',
@@ -734,6 +739,9 @@ export const TRANSLATIONS = {
         'account.currentPassword': 'Сегашна лозинка',
         'account.currentPasswordHint': 'Потребна е за да зачуваш каква било промена.',
         'account.wrongPassword': 'Сегашната лозинка не е точна.',
+        'account.logoutEverywhereText': 'Најавен си на компјутер или телефон што повеќе не го користиш? Ова те одјавува насекаде, и тука.',
+        'account.logoutEverywhere': 'Одјави се од сите уреди',
+        'account.loggedOutEverywhere': 'Одјавен си од сите уреди',
         'account.newPasswordHint': 'Остави го празно за да ја задржиш сегашната лозинка.',
         'account.updated': 'Сметката е ажурирана',
         'account.deleteTitle': 'Избриши ја сметката',
@@ -1035,6 +1043,7 @@ export const TRANSLATIONS = {
         'signup.loginLink': 'Kyçu',
         'signup.done': 'Llogaria u krijua. Krijo profil shitësi për të shpallur vetura.',
         'login.forgot': 'Ke harruar fjalëkalimin?',
+        'login.remember': 'Më mbaj mend (qëndro i kyçur 30 ditë)',
         'signup.checkEmail': 'Llogaria u krijua. Të dërguam një link në {email}: hape brenda 2 orësh për të konfirmuar email-in.',
         'title.verifyEmail': 'Konfirmo email-in',
         'title.forgotPassword': 'Fjalëkalim i harruar',
@@ -1209,6 +1218,9 @@ export const TRANSLATIONS = {
         'account.currentPassword': 'Fjalëkalimi aktual',
         'account.currentPasswordHint': 'Duhet për të ruajtur çdo ndryshim.',
         'account.wrongPassword': 'Fjalëkalimi aktual nuk është i saktë.',
+        'account.logoutEverywhereText': 'Je i kyçur në një kompjuter ose telefon që nuk e përdor më? Kjo të çkyç kudo, edhe këtu.',
+        'account.logoutEverywhere': 'Çkyçu nga të gjitha pajisjet',
+        'account.loggedOutEverywhere': 'U çkyçe nga të gjitha pajisjet',
         'account.newPasswordHint': 'Lëre bosh për të mbajtur fjalëkalimin aktual.',
         'account.updated': 'Llogaria u përditësua',
         'account.deleteTitle': 'Fshij llogarinë',
@@ -1445,6 +1457,7 @@ export const COLOR_NAMES = {
 // The API answers in English. These patterns turn its messages into Macedonian (MK_) and Albanian (SQ_).
 export const MK_API_MESSAGES = [
     [/^Accept the Terms of Use and the Privacy Policy to sign up$/, 'За да се регистрираш, прифати ги Условите за користење и Политиката за приватност.'],
+    [/^Your current password is wrong$/, 'Сегашната лозинка не е точна.'],
     [/^Username (.+) is already taken$/, 'Корисничкото име $1 е зафатено.'],
     [/^Email (.+) is already in use$/, 'Е-поштата $1 веќе се користи.'],
     [/^You can only change your own cars$/, 'Можеш да ги менуваш само своите автомобили.'],
@@ -1481,6 +1494,15 @@ export const MK_API_MESSAGES = [
     [/^The password needs at least (\d+) characters, an uppercase letter, a lowercase letter and a digit$/,
         'Лозинката мора да има најмалку $1 карактери, голема буква, мала буква и бројка.'],
     [/^This email is waiting to be confirmed\..*$/, 'Оваа е-пошта чека потврда. Ако е твоја, провери го сандачето или користи заборавена лозинка.'],
+    // Limits on logins and sign-ups (LoginThrottle, RequestLimits, HumanCheck)
+    [/^Too many failed logins\. Try again in 1 minute\.$/, 'Премногу погрешни обиди за најава. Обиди се повторно за 1 минута.'],
+    [/^Too many failed logins\. Try again in (\d+) minutes\.$/, 'Премногу погрешни обиди за најава. Обиди се повторно за $1 минути.'],
+    [/^Too many new accounts from this address\. Try again in 1 minute\.$/, 'Премногу нови сметки од оваа адреса. Обиди се повторно за 1 минута.'],
+    [/^Too many new accounts from this address\. Try again in (\d+) minutes\.$/, 'Премногу нови сметки од оваа адреса. Обиди се повторно за $1 минути.'],
+    [/^Too many password requests from this address\. Try again in 1 minute\.$/, 'Премногу барања за лозинка од оваа адреса. Обиди се повторно за 1 минута.'],
+    [/^Too many password requests from this address\. Try again in (\d+) minutes\.$/, 'Премногу барања за лозинка од оваа адреса. Обиди се повторно за $1 минути.'],
+    [/^Confirm that you're not a robot$/, 'Потврди дека не си робот.'],
+    [/^The check that you're not a robot isn't working right now$/, 'Проверката дека не си робот моментално не работи. Обиди се повторно за малку.'],
 ];
 
 export const MK_VALIDATION_MESSAGES = [
@@ -1496,6 +1518,15 @@ export const MK_VALIDATION_MESSAGES = [
 ];
 
 export const SQ_API_MESSAGES = [
+    [/^Your current password is wrong$/, 'Fjalëkalimi aktual nuk është i saktë.'],
+    [/^Too many failed logins\. Try again in 1 minute\.$/, 'Shumë përpjekje të gabuara për kyçje. Provo përsëri pas 1 minute.'],
+    [/^Too many failed logins\. Try again in (\d+) minutes\.$/, 'Shumë përpjekje të gabuara për kyçje. Provo përsëri pas $1 minutash.'],
+    [/^Too many new accounts from this address\. Try again in 1 minute\.$/, 'Shumë llogari të reja nga kjo adresë. Provo përsëri pas 1 minute.'],
+    [/^Too many new accounts from this address\. Try again in (\d+) minutes\.$/, 'Shumë llogari të reja nga kjo adresë. Provo përsëri pas $1 minutash.'],
+    [/^Too many password requests from this address\. Try again in 1 minute\.$/, 'Shumë kërkesa për fjalëkalim nga kjo adresë. Provo përsëri pas 1 minute.'],
+    [/^Too many password requests from this address\. Try again in (\d+) minutes\.$/, 'Shumë kërkesa për fjalëkalim nga kjo adresë. Provo përsëri pas $1 minutash.'],
+    [/^Confirm that you're not a robot$/, 'Konfirmo që nuk je robot.'],
+    [/^The check that you're not a robot isn't working right now$/, 'Kontrolli që nuk je robot nuk funksionon tani. Provo përsëri pas pak.'],
     [/^Accept the Terms of Use and the Privacy Policy to sign up$/, 'Për t\'u regjistruar, prano Kushtet e përdorimit dhe Politikën e privatësisë.'],
     [/^Username (.+) is already taken$/, 'Emri i përdoruesit $1 është i zënë.'],
     [/^Email (.+) is already in use$/, 'Email-i $1 është tashmë në përdorim.'],

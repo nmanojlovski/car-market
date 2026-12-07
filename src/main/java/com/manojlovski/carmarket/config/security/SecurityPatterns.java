@@ -10,6 +10,8 @@ public class SecurityPatterns {
     // Signing up, and the three things people do from a link in an email, which they may open logged out
     public static final String[] ACCOUNT = { "/api/accounts", "/api/accounts/verify-email",
             "/api/accounts/forgot-password", "/api/accounts/reset-password" };
+    // Logging in on the web page, and out (which works even when the login has already ended)
+    public static final String[] LOGIN = { "/api/auth/login", "/api/auth/logout" };
     // Removing listings, blocking users and the numbers for the admin page: admins only
     public static final String[] ADMIN = { "/api/admin/**" };
     // Anyone may look at cars, one seller at a time (and a company's logo), and photos; changing anything still

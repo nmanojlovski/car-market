@@ -119,6 +119,7 @@ export const LEGAL = {
                     items: [
                         'Профил со непотврдена е-пошта се брише по 2 часа.',
                         'Линковите во е-пошта се бришат по 7 дена.',
+                        'Записот за секоја најава се брише кога ќе се одјавиш, или кога ќе истече (30 дена со „Запомни ме“, 12 часа без него, од последното користење).',
                         'Сметката, профилот на продавач и огласите се бришат кога ќе го избришеш профилот. ****** ДАЛИ ПОДАТОЦИ СЕ ЧУВААТ ПОДОЛГО (РЕЗЕРВНИ КОПИИ, ЗАКОНСКИ РОКОВИ)? КОЛКУ? ******',
                         '****** РОК ЗА ЧУВАЊЕ НА ПРИЈАВИТЕ И НА ЛОГОВИТЕ ******',
                     ],
@@ -135,7 +136,15 @@ export const LEGAL = {
                 },
                 {
                     h: '7. Колачиња и складирање во прелистувачот',
-                    p: ['Сајтот не користи колачиња за следење и не користи аналитика. Во прелистувачот се чуваат само јазикот и темата што си ги избрал, и (додека си најавен) податоците за најава, до одјава или затворање на картичката. ****** ПОТВРДИ ДАЛИ Е ПОТРЕБЕН БАНЕР ЗА КОЛАЧИЊА ******'],
+                    p: [
+                        'Сајтот не користи колачиња за следење, реклами или аналитика. Користи само едно колаче, неопходно за најава, и складирање во прелистувачот за твоите избори:',
+                    ],
+                    items: [
+                        'Колаче „car_market_login“: те држи најавен откако ќе се најавиш. Содржи случаен код, не твојата лозинка, и страницата не може да го прочита. Со „Запомни ме“ трае 30 дена од последната посета, без него до затворање на прелистувачот (најмногу 12 часа без користење). Се брише кога ќе се одјавиш.',
+                        'Јазикот и темата (светла или темна) што си ги избрал, во складиштето на прелистувачот (localStorage).',
+                        'Додека си најавен: твоето корисничко име и улога, за да се прикажат веднаш, во складиштето на прелистувачот. Лозинката не се чува во прелистувачот.',
+                        'Бидејќи колачето за најава е неопходно за услугата што самиот ја бараш, за него не бараме посебна согласност. ****** ДА СЕ ПОТВРДИ ДЕКА НЕ Е ПОТРЕБЕН БАНЕР ЗА КОЛАЧИЊА ******',
+                    ],
                 },
                 {
                     h: '8. Твои права',
@@ -265,6 +274,7 @@ export const LEGAL = {
                     items: [
                         'An account whose email is not confirmed is deleted after 2 hours.',
                         'Email links are deleted after 7 days.',
+                        'The record of each login is deleted when you log out, or when it expires (30 days with "Remember me", 12 hours without, from its last use).',
                         'The account, seller profile and listings are deleted when you delete your account. ****** IS ANYTHING KEPT LONGER (BACKUPS, LEGAL DEADLINES)? HOW LONG? ******',
                         '****** HOW LONG REPORTS AND LOGS ARE KEPT ******',
                     ],
@@ -281,7 +291,15 @@ export const LEGAL = {
                 },
                 {
                     h: '7. Cookies and browser storage',
-                    p: ['The site uses no tracking cookies and no analytics. Your browser stores only the language and theme you chose and, while you are logged in, your login details until you log out or close the tab. ****** CONFIRM WHETHER A COOKIE BANNER IS NEEDED ******'],
+                    p: [
+                        'The site uses no cookies for tracking, advertising or analytics. It uses one cookie, needed to log in, and browser storage for your choices:',
+                    ],
+                    items: [
+                        'The "car_market_login" cookie: keeps you logged in after you log in. It holds a random code, not your password, and the page itself can\'t read it. With "Remember me" it lasts 30 days from your last visit, otherwise until you close the browser (at most 12 hours without use). It is removed when you log out.',
+                        'The language and theme (light or dark) you chose, in the browser\'s storage (localStorage).',
+                        'While you are logged in: your username and role, so they show at once, in the browser\'s storage. Your password is not kept in the browser.',
+                        'Because the login cookie is needed for the service you ask for, we don\'t ask for separate consent to it. ****** CONFIRM THAT NO COOKIE BANNER IS NEEDED ******',
+                    ],
                 },
                 {
                     h: '8. Your rights',
@@ -411,6 +429,7 @@ export const LEGAL = {
                     items: [
                         'Llogaria me email të pakonfirmuar fshihet pas 2 orësh.',
                         'Linqet në email fshihen pas 7 ditësh.',
+                        'Regjistrimi i çdo kyçjeje fshihet kur çkyçesh, ose kur skadon (30 ditë me „Më mbaj mend“, 12 orë pa të, nga përdorimi i fundit).',
                         'Llogaria, profili i shitësit dhe shpalljet fshihen kur e fshin llogarinë. ****** A RUHET DIÇKA MË GJATË (KOPJE REZERVË, AFATE LIGJORE)? SA GJATË? ******',
                         '****** SA KOHË RUHEN RAPORTIMET DHE REGJISTRAT (LOGS) ******',
                     ],
@@ -427,7 +446,15 @@ export const LEGAL = {
                 },
                 {
                     h: '7. Cookies dhe ruajtja në shfletues',
-                    p: ['Faqja nuk përdor cookies për gjurmim dhe nuk përdor analitikë. Shfletuesi yt ruan vetëm gjuhën dhe temën që ke zgjedhur dhe, ndërsa je i kyçur, të dhënat e kyçjes, derisa të çkyçesh ose ta mbyllësh skedën. ****** KONFIRMO NËSE NEVOJITET BANER PËR COOKIES ******'],
+                    p: [
+                        'Faqja nuk përdor cookies për gjurmim, reklama ose analitikë. Përdor vetëm një cookie, të nevojshëm për kyçje, dhe ruajtjen në shfletues për zgjedhjet e tua:',
+                    ],
+                    items: [
+                        'Cookie-i „car_market_login“: të mban të kyçur pasi të kyçesh. Përmban një kod të rastësishëm, jo fjalëkalimin tënd, dhe vetë faqja nuk mund ta lexojë. Me „Më mbaj mend“ zgjat 30 ditë nga vizita e fundit, pa të derisa ta mbyllësh shfletuesin (më së shumti 12 orë pa përdorim). Fshihet kur çkyçesh.',
+                        'Gjuha dhe tema (e çelët ose e errët) që ke zgjedhur, në ruajtjen e shfletuesit (localStorage).',
+                        'Ndërsa je i kyçur: emri i përdoruesit dhe roli yt, që të shfaqen menjëherë, në ruajtjen e shfletuesit. Fjalëkalimi nuk ruhet në shfletues.',
+                        'Meqë cookie-i i kyçjes është i nevojshëm për shërbimin që e kërkon vetë, për të nuk kërkojmë pëlqim të veçantë. ****** TË KONFIRMOHET QË NUK NEVOJITET BANER PËR COOKIES ******',
+                    ],
                 },
                 {
                     h: '8. Të drejtat e tua',

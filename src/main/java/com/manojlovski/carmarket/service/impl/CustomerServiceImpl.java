@@ -6,14 +6,14 @@ import com.manojlovski.carmarket.config.exception.NotFoundException;
 import com.manojlovski.carmarket.config.security.context.SecurityContext;
 import com.manojlovski.carmarket.dto.request.CustomerRequest;
 import com.manojlovski.carmarket.dto.response.CustomerResponse;
+import com.manojlovski.carmarket.images.ImageFiles;
 import com.manojlovski.carmarket.model.Account;
 import com.manojlovski.carmarket.model.Customer;
-import com.manojlovski.carmarket.model.CustomerLogo;
 import com.manojlovski.carmarket.model.enums.SellerType;
 import com.manojlovski.carmarket.repository.AccountRepository;
 import com.manojlovski.carmarket.repository.CarRepository;
-import com.manojlovski.carmarket.repository.CustomerLogoRepository;
 import com.manojlovski.carmarket.repository.CustomerRepository;
+import com.manojlovski.carmarket.service.CarPhotoService;
 import com.manojlovski.carmarket.service.CustomerService;
 import com.manojlovski.carmarket.web.SellerLogos;
 import com.manojlovski.carmarket.web.Slugs;
@@ -26,8 +26,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,10 +43,12 @@ public class CustomerServiceImpl implements CustomerService {
     public static final String LOGO_TOO_LARGE = "The logo can be at most " + MAX_LOGO_MEGABYTES + " MB";
 
     private final CustomerRepository customerRepository;
-    private final CustomerLogoRepository customerLogoRepository;
     private final AccountRepository accountRepository;
     private final CarRepository carRepository;
     private final SecurityContext securityContext;
+    private final CarPhotoService carPhotoService;
+    private final ImageFiles imageFiles;
+    private final SellerLogos sellerLogos;
 
     @Override
     @Transactional
@@ -111,12 +113,10 @@ public class CustomerServiceImpl implements CustomerService {
             throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Only JPEG, PNG or WebP images are allowed");
         }
 
-        CustomerLogo logo = customerLogoRepository.findById(id).orElseGet(CustomerLogo::new);
-        logo.setCustomerId(id);
-        logo.setContentType(contentType);
-        logo.setData(data);
-        customerLogoRepository.save(logo);
-        customer.setLogoUpdatedAt(Instant.now());
+        String key = ImageFiles.logoKey(id, contentType);
+        imageFiles.store(key, data, contentType);
+        imageFiles.deleteAfterCommit(Collections.singletonList(customer.getLogoKey()));
+        customer.setLogoKey(key);
         customerRepository.save(customer);
         return mapToCustomerResponse(customer);
     }
@@ -134,22 +134,20 @@ public class CustomerServiceImpl implements CustomerService {
     // Hidden with the rest of a blocked seller's page, except from admins
     @Override
     @Transactional(readOnly = true)
-    public Logo getLogo(String id) {
+    public String logoUrl(String id) {
         Customer customer = findCustomer(id);
         boolean hidden = !securityContext.isAdmin() && accountRepository.existsByCustomerIdAndBlockedTrue(id);
-        String url = SellerLogos.url(customer);
+        String url = sellerLogos.url(customer);
         if (hidden || url == null) {
             throw new NotFoundException("Logo of the customer with the id: " + id + " not found");
         }
-        CustomerLogo logo = customerLogoRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Logo of the customer with the id: " + id + " not found"));
-        return new Logo(logo.getData(), logo.getContentType(), url);
+        return url;
     }
 
     private void removeLogo(Customer customer) {
-        if (customer.getLogoUpdatedAt() != null) {
-            customerLogoRepository.deleteById(customer.getId());
-            customer.setLogoUpdatedAt(null);
+        if (customer.getLogoKey() != null) {
+            imageFiles.deleteAfterCommit(List.of(customer.getLogoKey()));
+            customer.setLogoKey(null);
         }
     }
 
@@ -181,6 +179,7 @@ public class CustomerServiceImpl implements CustomerService {
         // Unlink the account so it keeps working without a profile. The customer's cars are
         // deleted with it (cascade on Customer.cars).
         findCurrentAccount().setCustomer(null);
+        carPhotoService.deleteFilesOfSeller(customer);
         customerRepository.delete(customer);
     }
 
@@ -250,7 +249,7 @@ public class CustomerServiceImpl implements CustomerService {
         customerResponse.setSellerType(customer.getSellerType());
         customerResponse.setLatitude(customer.getLatitude());
         customerResponse.setLongitude(customer.getLongitude());
-        customerResponse.setLogoUrl(SellerLogos.url(customer));
+        customerResponse.setLogoUrl(sellerLogos.url(customer));
 
         customerResponse.setCarIds(carIds);
 
